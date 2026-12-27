@@ -1,0 +1,24 @@
+{
+  "name": "dnd-masasi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Low poly DnD masası: açık dünya, davet bağlantısı, tek bilgisayar modu",
+  "scripts": {
+    "start": "node sunucu.mjs",
+    "test": "node --test test/",
+    "davet": "node sunucu.mjs --ag"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@fontsource/alegreya": "^6.0.1",
+    "@fontsource/alegreya-sans": "^6.0.1",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}
