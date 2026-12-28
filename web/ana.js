@@ -119,7 +119,7 @@ async function ustaAc() {
 // ---- oyun ekranı ----
 function ustCiz() {
   koy($('#ust'), el('h1', {}, d.yer.ad), el('p', {}, `${d.yer.turAd}, ${d.yer.bolge}`), el('p', {}, `${d.gun}. gün, ${SAAT(d.saat)}`)); const l = oynanan(), sakin = !d.savas && !d.bekleyen && !d.mesgul;
-  koy($('#dugmeler'), el('button', { onclick: () => haritaAc(d, { benimVar: !!secili, git: (yer) => yolla({ t: 'git', pid: secili, yer }) }) }, 'Harita'), l.length > 0 && el('button', { disabled: !sakin, onclick: () => yolla({ t: 'dinlen', pid: secili }) }, 'Uyu'), d.oyuncular.length < 6 && el('button', { onclick: formAc }, 'Karakter ekle'), ev && el('button', { onclick: davetAc }, 'Davet'), ev && el('button', { onclick: ustaAc }, 'Usta'), el('button', { onclick: ayarAc }, 'Ayarlar'));
+  koy($('#dugmeler'), el('button', { onclick: () => haritaAc(d, { benimVar: !!secili, git: (yer) => yolla({ t: 'git', pid: secili, yer }), isaretle: secili ? (yer, metin) => yolla({ t: 'isaret', pid: secili, yer, metin }) : null }) }, 'Harita'), l.length > 0 && el('button', { disabled: !sakin, onclick: () => yolla({ t: 'dinlen', pid: secili }) }, 'Uyu'), d.oyuncular.length < 6 && el('button', { onclick: formAc }, 'Karakter ekle'), ev && el('button', { onclick: davetAc }, 'Davet'), ev && el('button', { onclick: ustaAc }, 'Usta'), el('button', { onclick: ayarAc }, 'Ayarlar'));
   koy($('#sira'), d.savas ? d.savas.sira.map((q, i) => { const k = q.tip === 'o' ? bul(d.oyuncular, q.id) : bul(d.yer.dusmanlar, q.id); return k && el('li', { className: q.tip + (i === d.savas.i ? ' simdi' : '') }, k.ad); }) : []);
 }
 // Okuyan yukarı çıkmadıysa kayıt hep son satırda durur; ekran dönse de, boyu değişse de
