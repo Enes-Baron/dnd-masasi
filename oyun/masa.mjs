@@ -10,7 +10,7 @@ import { haberAni, olumAni, ustaAni } from './hafiza.mjs';
 import { d, zarAt, ustalik, karakterKur, seviyeKontrol, esik } from './kurallar.mjs';
 import { istemKur, kuralliUsta, tavirSoz, saatSoz } from './usta.mjs';
 import { sor, jsonAyikla } from './yz.mjs';
-import { alisveris, niyetMetni, soylentiYakala } from './bilgi.mjs';
+import { alisveris, niyetMetni, soylentiYakala, sozTekrari } from './bilgi.mjs';
 import { ekle } from './dil.mjs';
 import { bolgeler, komsuMu } from '../web/ortak/bolge.mjs';
 import { isBelirle, gizliZorluk, etki, dusmanFelaketi } from './tur.mjs';
@@ -173,8 +173,8 @@ export class Masa {
       const asan = l.filter((h) => !h.kesin && (l.length === 1 || !c.sinir || h.oyuncu.id === c.sinir)), kalan = l.filter((h) => !asan.includes(h));
       if (asan.length) { this.sinirCek(asan.flatMap((h) => h.satirlar)); if (!kalan.length) return { yz, sinir: true }; return this.ustayaSor({ ...is, oyuncu: kalan[0].oyuncu, eylem: kalan.map((h) => h.eylem || h.soz).join(' '), hamleler: kalan, dirilt: kalan.some((h) => h.dirilt), metin: `BU TURDA SIRAYLA OLANLAR, hepsini tek anlatıda birleştir:\n${kalan.map((h, i) => `${i + 1}. ${this.hamleMetni(h)}`).join('\n')}` }); }
     }
-    this.yaz('usta', temiz(c.anlati, 2400));
     const adlar = k.oyuncular.map((p) => katla(p.ad)), soylenen = [];
+    this.yaz('usta', temiz(yasarMi(k) ? sozTekrari(c.anlati, (Array.isArray(c.replikler) ? c.replikler : []).filter((q) => !adlar.includes(katla(q?.kim)))) : c.anlati, 2400));
     const gelen = yasarMi(k) ? (Array.isArray(c.olaylar) ? c.olaylar : []).filter((o) => o?.tur === 'kisi_ekle').map((o) => uzaktaBul(this.yer(), temiz(o.ad, 28))) : [];
     for (const q of (Array.isArray(c.replikler) ? c.replikler : []).slice(0, 6)) {
       const kim = temiz(q?.kim, 28), soz = temiz(q?.soz, 300).replace(/["“”]/g, '').trim(), a = katla(kim); if (!kim || !soz || bozukMu(soz) || adlar.includes(a) || (this.oluMu(kim) && !is.dirilt)) continue;

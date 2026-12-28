@@ -116,3 +116,25 @@ test('çok sayıda dünyada konum ve açılarda -0 yok', () => {
   }
   assert.deepEqual(eksiSifir.slice(0, 5), []);
 });
+
+test('anlatıda tırnakla tekrar edilen replik çıkar, yarım kalacak cümle ve sürüm 2 aynı kalır', async () => {
+  const soz = "Sakladığım bir şey yok. Ama Lodos'u soracaksan kışlaya git…", tirnak = `“Sakladığım bir şey yok. Ama Lodos’u  soracaksan kışlaya git.”`;
+  const durumlar = [
+    [`Kadın doğrulur. ${tirnak} Sonra susar.`, 'Kadın doğrulur. Sonra susar.'],
+    [`Kadın doğrulur. "${soz}"`, 'Kadın doğrulur.'],
+    [`Kadın omuz silkiyor: "${soz}"`, 'Kadın omuz silkiyor.'],
+    [`Kadın dedi ki: "${soz}"`],
+    [`Kadın, "${soz}" diye mırıldanır.`],
+    [`Kadın doğrulur. "${soz}" diyor.`],
+    [`"${soz}"`],
+    [`Tabelada "Kışla" yazar.`],
+  ];
+  for (const surum of [undefined, 2]) {
+    const { y, sor } = kur(surum);
+    for (const [anlati, beklenen = anlati] of durumlar) {
+      const l = await sor({ anlati, ...de(y.kisiler[0], soz) }, 'etrafa bakarım');
+      assert.equal(l.find((g) => g.tur === 'usta').metin, surum ? anlati : beklenen);
+      assert.equal(l.filter((g) => g.tur === 'replik').length, 1);
+    }
+  }
+});

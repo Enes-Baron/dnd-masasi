@@ -33,7 +33,10 @@ Yeni masalar `surum: 3` ile açılır. Sürüm 1 ve 2 kayıtların dünyası, ad
 **Ustanın öteki olayları (yalnız sürüm 3; kod denetler).**
 - `soylenti`: `hedef` bilinen ya da en çok 3 altıgen uzakta; `metin` ve `gercek` boş olamaz; aynı metin ikinci kez girmez; en çok 12 açık söylenti, oyunda günde en çok 3.
 - `{"tur":"soylenti_bitti","id":...}` `{"tur":"sir_acildi","id":...}` `{"tur":"dert_bitti","id":...}`: söylenti `bitti` olur; bulunulan yerin sırrı `acik:true`, derdi `bitti:true`. Olmayan kimlik yok sayılır.
-- `{"tur":"satin_al","kim":"<oyuncu id>","dukkan":"<dükkân id>","mal":"mal adı"}`: fiyat listeden gelir, usta fiyat veremez. Olmazsa hiçbir şey değişmez, sebebi günlüğe yazılır. Tek turda aynı kişi aynı malı bir kez alır.
+- `{"tur":"satin_al","kim":"<oyuncu id>","dukkan":"<dükkân id>","mal":"mal adı"}`: fiyat listeden gelir, usta fiyat veremez. Olmazsa hiçbir şey değişmez, sebebi günlüğe yazılır. Tek turda aynı kişi aynı malı bir kez alır. Dükkân esnek bulunur: tam id; id'nin `-` öncesi ya da sonrası; dükkân adı ya da sahibinin id'si/adı; o da yoksa malı satan, sahibi göz önünde olan tek dükkân. Birden çok aday kalırsa alışveriş olmaz. Mal adında büyük-küçük ve Türkçe harf farkı önemsizdir.
+- `soylentiler[].belirsiz`: usta söylentiyi anlatıp olay yazmadığında replikten kaydedilir; `gercek` yalnız ustaya nottur, halk onu anlatmaz.
+- Uzaktakinin repliği düşer; aynı cevapta aynı adla `kisi_ekle` yazılırsa kişi sahneye gelir ve konuşur.
+- Anlatıda tırnakla tekrar edilen replik, cümle yarım kalmıyorsa anlatıdan çıkarılır.
 
 **Dert ilerlemesi.** Gün geçince bulunulan yerin ve son 7 günde görülmüş yerlerin dertleri ilerler. `dert.sonuclar` `asamalar` ile aynı sıradadır: her öğe `null` ya da `{olen|giden:<kişi id>, ile?:<kişi id>}` (`ile` gidenle birlikte gider). Ölen `oluler`'e girer, giden halktan çıkar, dükkânı kapanır. Oyuncunun yanındaki biri kendiliğinden ölmez ya da gitmez, aşama ertesi güne kalır. `yer.olanlar:[{gun, metin}]` (son 5) ustaya verilir, ekrana gitmez.
 

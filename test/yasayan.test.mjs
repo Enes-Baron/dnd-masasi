@@ -108,7 +108,8 @@ test('satin_al: fiyat koddan; ret halinde hiçbir şey değişmez; turda bir kez
   const durum = () => JSON.stringify([p.altin, p.esya, y.dukkanlar]);
   const reddet = (ek) => { const once = durum(), n = m.kayit.sayac; al(ek); assert.equal(durum(), once); assert.ok(m.kayit.sayac > n); };
   p.altin = 6; reddet();
-  p.altin = 20; reddet({ mal: 'kılıç' }); reddet({ dukkan: 'yok' });
+  p.altin = 20; reddet({ mal: 'kılıç' });
+  y.dukkanlar.push({ ...structuredClone(y.dukkanlar[0]), id: 'dk2', ad: 'Öteki', sahip: y.kisiler[1].id }); reddet({ dukkan: 'yok' }); y.dukkanlar.pop();   // iki satıcı: tahmin edilmez
   y.kisiler = y.kisiler.filter((q) => q !== sahip); reddet(); y.kisiler.push(sahip);
   al(); al(); assert.equal(p.altin, 13); assert.equal(y.dukkanlar[0].mal[0].adet, 2); assert.equal(p.esya.filter((e) => e === 'İp').length, 1);
 });

@@ -10,7 +10,6 @@ import { tohumlu } from '../web/ortak/tohum.mjs';
 const GOZ_SINIRI = 8, ACILIS_EN_AZ = 3, ACIK_SOYLENTI = 12, GUNLUK_SOYLENTI = 3;
 const AKRABA = ['kardeş', 'evli', 'anne', 'baba', 'çocuk'];
 const temiz = (s, n) => String(s ?? '').replace(/[\u0000-\u0009\u000b-\u001f<>]/g, ' ').trim().slice(0, n);
-const kucuk = (s) => temiz(s, 60).toLocaleLowerCase('tr');
 const mutlak = (k) => k.gun * 24 + k.saat;
 // Kişi bu saate kadar (bir oyun saati) oyuncunun yanından ayrılmaz.
 export const tut = (kayit, kisi) => { kisi.kal = mutlak(kayit) + 1; };
@@ -101,13 +100,28 @@ export function soylentiEkle(masa, o, belirsiz = false) {
 // Ustanın gördüğü, oyunun kestiği ve ekranda yazan fiyat hep buradan çıkar; kayıttaki temel fiyat değişmez.
 export const fiyatBul = (kayit, mal) => Math.round(mal.fiyat * (kayit.fiyat ?? 100) / 100);
 
+// Usta id'yi kısaltır ya da ad yazar; sırayla denenir. Bir basamakta birden çok aday çıkarsa tahmin edilmez.
+function dukkanBul(y, o) {
+  const d = y.dukkanlar ?? [], a = katla(o.dukkan).trim(), kisiler = halk(y);
+  const sahibi = (x) => { const ad = katla(kisiler.find((q) => q.id === x.sahip)?.ad ?? x.sahipAd); return [katla(x.sahip), ad, ad.split(' ')[0]]; };
+  const basamak = [
+    (x) => x.id === o.dukkan,
+    (x) => a && katla(x.id).split('-').includes(a),
+    (x) => a && [katla(x.ad), ...sahibi(x)].includes(a),
+    (x) => y.kisiler.some((q) => q.id === x.sahip) && x.mal.some((m) => ayniMal(m, o.mal)),
+  ];
+  for (const uyar of basamak) { const l = d.filter(uyar); if (l.length) return l.length === 1 ? l[0] : null; }
+  return null;
+}
+const ayniMal = (mal, ad) => katla(mal.ad).trim() === katla(temiz(ad, 60));
+
 // Fiyatı liste belirler; bir şart tutmazsa yalnız sebebi yazılır, hiçbir şey değişmez.
 function satinAl(masa, o, kendi) {
   const y = masa.yer(), p = masa.oyuncu(o.kim) ?? (o.kim ? null : kendi); if (!p) return;
   const olmadi = (sebep) => { masa.yaz('sistem', `${p.ad} alamadı: ${sebep}.`); };
-  const dk = y.dukkanlar?.find((x) => x.id === o.dukkan); if (!dk) return olmadi('burada öyle bir dükkân yok');
+  const dk = dukkanBul(y, o); if (!dk) return olmadi('burada öyle bir dükkân yok');
   if (!y.kisiler.some((q) => q.id === dk.sahip)) return olmadi(`${dk.ad} kapalı`);
-  const mal = dk.mal.find((x) => kucuk(x.ad) === kucuk(o.mal)); if (!mal) return olmadi(`${dk.ad} bunu satmıyor`);
+  const mal = dk.mal.find((x) => ayniMal(x, o.mal)); if (!mal) return olmadi(`${dk.ad} bunu satmıyor`);
   const anahtar = `${p.id}|${dk.id}|${mal.ad}`; if (masa.alinan.has(anahtar)) return;
   if (!(mal.adet > 0)) return olmadi(`${mal.ad} kalmamış`);
   const fiyat = fiyatBul(masa.kayit, mal);

@@ -147,3 +147,36 @@ test('ekler: Zülal\'i ve cins isimde kesmesiz belirtme', () => {
   assert.equal(ekle('Zülal', 'i'), "Zülal'i");
   for (const [ad, b] of [['Fıçı', 'fıçıyı'], ['Diş ağrısı karanfili', 'diş ağrısı karanfilini'], ['Döşek (bir gece)', 'döşeği'], ['Tütsülenmiş but', 'tütsülenmiş budu'], ['Sadak', 'sadağı'], ['Bir avuç çivi', 'bir avuç çiviyi'], ['Nal takımı', 'nal takımını'], ['Güveç', 'güveci']]) assert.equal(belirtme(ad), b);
 });
+
+// Sahte yapay zekâ usta satin_al olayı yazar; dükkân adını ne kadar bozuk yazarsa yazsın
+async function ustaSatar(dukkan, { mal = 'tek eldiven', surum, adet = 1, altin = 999, ikinci = false, ikinciAcik = true } = {}) {
+  const { m, k, y, d, q, p } = kur();
+  if (surum) k.surum = surum;
+  d.id = 'dk3-rehinci'; d.ad = 'Paslı Terazi'; d.mal = [{ ad: 'Tek Eldiven', tur: 'diger', fiyat: 4, adet }];
+  const oteki = halk(y).find((x) => x !== q);
+  y.kisiler = y.kisiler.filter((x) => x !== oteki); y.uzakta = y.uzakta.filter((x) => x !== oteki); (ikinciAcik ? y.kisiler : y.uzakta).push(oteki);
+  y.dukkanlar = [d, { id: 'dk4-attar', ad: 'Kuru Dal', tur: 'attar', sahip: oteki.id, mal: ikinci ? structuredClone(d.mal) : [] }];
+  k.usta = { id: 'sahte', model: 'x' };
+  const yaz = typeof dukkan === 'function' ? dukkan(q) : dukkan;
+  m.sor = async () => JSON.stringify({ karar: 'oldu', anlati: 'Satıcı uzatır.', olaylar: [{ tur: 'satin_al', kim: p.id, dukkan: yaz, mal }] });
+  p.altin = altin; const once = p.esya.length, n = k.gunluk.at(-1).n;
+  await m.ustayaSor({ oyuncu: p, eylem: 'tezgâha bakarım', metin: 'x' });
+  return { aldi: p.esya.length > once, p, d, gunluk: k.gunluk.filter((g) => g.n > n).map((g) => g.metin).join('\n') };
+}
+
+test('dükkân kısa id, son parça, dükkân adı, satıcı adı ya da tek satan olarak bulunur', async () => {
+  for (const yazilan of ['dk3-rehinci', 'dk3', 'Rehinci', 'PASLI TERAZİ', (q) => q.id, (q) => q.ad, (q) => q.ad.split(' ')[0], 'dk9', '']) {
+    const r = await ustaSatar(yazilan);
+    assert.ok(r.aldi, `${yazilan}: ${r.gunluk}`); assert.equal(r.p.altin, 995); assert.equal(r.d.mal[0].adet, 0);
+  }
+  assert.ok((await ustaSatar('dk9', { ikinci: true, ikinciAcik: false })).aldi);
+});
+
+test('belirsiz aday reddedilir; stok, altın ve sürüm 2 aynı', async () => {
+  const belirsiz = await ustaSatar('dk9', { ikinci: true });
+  assert.ok(!belirsiz.aldi); assert.match(belirsiz.gunluk, /burada öyle bir dükkân yok/);
+  assert.match((await ustaSatar('dk3', { adet: 0 })).gunluk, /kalmamış/);
+  assert.match((await ustaSatar('dk3', { altin: 1 })).gunluk, /parası yetmiyor/);
+  assert.match((await ustaSatar('dk3', { mal: 'Kılıç' })).gunluk, /bunu satmıyor/);
+  assert.ok(!(await ustaSatar('dk3', { surum: 2 })).aldi);
+});

@@ -111,7 +111,8 @@ export const YASAYAN_KURAL = `YAŞAYAN HALK ("GİZLİ BİLGİ" bölümüne göre
 - Sırrı hemen söylemez, ipucu verir; ancak gerçekten sıkıştırılır ya da güveni kazanılırsa açar. Yalana yatkın olan yalan söyler.
 - Yalnız GÖZ ÖNÜNDE olanlar konuşur; UZAKTAKİ ancak anılır (sahneye gelecekse aynı adla "kisi_ekle" yaz).
 - "tavir"da "kisi" kasabalının id'sidir (oyuncununki değil); adının yanındaki [id ...] ile eşleştir.
-- Söylenti: sohbet arasında, konuşma ona yaklaşınca, bir kişinin ağzından uydur; her tur değil, açık söylenti 3'ü geçtiyse hiç. Biri yeni bir tuhaf olay, gizem ya da söylenti anlatıyorsa aynı cevapta "soylenti" olayını da yaz; olaysız söylenti anlatılmaz. "gercek" somut bir olay: içinde bir gizem, bir kişi (adıyla) ve bir yer olsun; anlatan çarpıtabilir. Fare öldürme, kayıp koyun gibi bayat iş yok.
+- Söylenti: konuşma yaklaşınca bir kişinin ağzından uydur; her tur değil, açık söylenti 3'ü geçtiyse hiç. Yeni tuhaf olay ya da gizem anlatan olursa aynı cevapta "soylenti" olayını yaz; olaysız söylenti anlatılmaz. "gercek": adlı birinin sakladığı iş, zarar gören ya da çıkar sağlayan biri, orada bulunacak somut iz ya da seçim; "yankıydı, rüzgârdı, yanlıştı" yasak. Örnek: "Hancı Suna kilerde kaçak tuz saklıyor; eşikteki beyaz izi gören tahsildar sus payı alıyor." Söz çarpıtabilir. Fare, kayıp koyun gibi bayat iş yok.
+- Replikteki sözü anlatıda tırnakla tekrarlama.
 - Alışverişte satin_al yaz; fiyatı oyun keser, ayrıca "altin" ya da "esya" yazma.
 Ek olaylar: {"tur":"soylenti","metin":"duyulan söz","gercek":"işin aslı","hedef":"<listedeki yer id>","anlatan":"<kişi id>"}  {"tur":"soylenti_bitti","id":"<söylenti id>"}  {"tur":"sir_acildi","id":"<sır id>"}  {"tur":"dert_bitti","id":"<dert id>"}  {"tur":"satin_al","kim":"<oyuncu id>","dukkan":"<dükkân id>","mal":"mal adı"}`;
 
@@ -285,6 +286,25 @@ export function tekrarAd(metin, adlar) {
   }
   return metin;
 }
+// Anlatıda tırnakla tekrar edilen replik çıkarılır. Yalnız tek başına duran söz: cümle yarım kalacaksa ya da anlatı boşalacaksa dokunulmaz.
+const YARIM = /(^|\s)(ki|şöyle|şunu|şunları|diye|de[rd]\p{L}*|diyor\p{L}*|söyl\p{L}+|sor\p{L}+|ekl[ei]\p{L}+)$/u;
+export function sozTekrari(anlati, replikler) {
+  const metin = String(anlati ?? ''), oz = (s) => katla(s).replace(/[^a-z0-9]+/g, '');
+  const sozler = new Set((Array.isArray(replikler) ? replikler : []).map((q) => oz(q?.soz ?? '')).filter(Boolean));
+  let sonuc = '', son = 0;
+  for (const m of metin.matchAll(/"([^"]*)"|“([^”]*)”|«([^»]*)»/g)) {
+    const ic = (m[1] ?? m[2] ?? m[3]).trim(); if (!sozler.has(oz(ic))) continue;
+    let once = (sonuc + metin.slice(son, m.index)).trimEnd();
+    const nokta = /^\s*[.!?…]+/.exec(metin.slice(m.index + m[0].length))?.[0] ?? '';
+    const bitis = m.index + m[0].length + nokta.length, sonra = metin.slice(bitis).trimStart();
+    if (sonra && (!(nokta || /[.!?…]$/.test(ic)) || !/^["“«(]?\p{Lu}/u.test(sonra))) continue;
+    if (once.endsWith(':') && !YARIM.test(once.slice(0, -1).trimEnd())) once = `${once.slice(0, -1)}.`;
+    else if (once && !/[.!?…]["”»)]?$/.test(once)) continue;
+    sonuc = once && `${once} `; son = metin.length - sonra.length;
+  }
+  return (sonuc + metin.slice(son)).trim() || metin;
+}
+
 // Yapay zekâsız ustanın cevabını düzeltir: çift nokta, tekrar eden tam ad, kendinden üçüncü ağızla söz eden replik.
 export function duzelt(m, c, s) {
   const y = m.yer(), kisiler = [...halk(y), ...(y.oluler ?? [])];
