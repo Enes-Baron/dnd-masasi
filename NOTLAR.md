@@ -55,3 +55,7 @@ Uzaktan davet: Tailscale Funnel ya da Cloudflare tüneli. Oyunu internete açar,
 
 ## Referans raporu (28 Aralık 2026)
 `rapor/referanslar.html`: 14 konu, 527 bağlantı, öne çıkanlar, bulunamayanlar. Veri `rapor/kaynaklar.json`. Yeniden üret: `node arac/raporyap.mjs rapor/harita.jpg rapor/secenekler.jpg`, denetle: `node arac/raporkare.mjs <klasör>`. Açıklamalar arama özetlerinden, sayfaların tamamı okunmadı.
+
+## Oynanış raporu (28 Aralık 2026)
+`rapor/oynanis.html`: uzun oynanış geri bildirimi, 9 konu, 42 kaynak, 21 soru; seçimler sayfanın altından kopyalanır. Metin ve sayılar `arac/oynanisyap.mjs` içinde. Üret: `node arac/oynanisyap.mjs`, denetle: `node arac/oynaniskare.mjs <klasör>`. Kaynaklar arama özetlerinden okundu. Oyun kodu değişmedi, Enes'in seçimleri bekleniyor.
+Bilinen hata: `oyun/niyet.mjs` `RISK` listesinde "pusu" yok, pusu zarsız geçiyor.
