@@ -14,8 +14,8 @@ Ayrıntı ve kaynaklar: `rapor/oynanis.html` (9 konu, 42 kaynak). Kodun yeri: `K
 | Hava | Dünya kendini ciddiye alır, komiklik oyunculardan ve zardan çıkar; üstüne macera havası: merak, tuhaf yer ve insanlar, arada sertleşir |
 | Vakit | Konuşma, keşif, dövüş dengeli; oyun bir tarafa itmez |
 | Harekete geçiren | Söylenti ve merak |
-| Söylenti | Başka şehirde duyulan şeye gidince gerçekten orada olduğu görülür |
-| Yer hazırlığı | Kasabaya ya da bölgeye girmeden önce usta içini kurar: kim kimdir, sırlar, dertler ve söylentiler, dükkân ve eşya. 1-2 dakika beklemek sorun değil. Kasabada tek demirci mi var, önceden belli olur |
+| Söylenti | **Usta uydurur.** Başka şehirde duyulan şeye gidince gerçekten orada olduğu görülür |
+| Yer hazırlığı | Kasabayı ya da bölgeyi siz girmeden önce **kod kurar**: hazır veri listelerinden, şansa bağlı. Kim kimdir, sırlar, dertler, dükkân ve eşya buradan çıkar; kasabada tek demirci mi var, önceden bellidir. (Önce ustanın kurması düşünülmüştü, Enes aynı gün değiştirdi) |
 | Öldürmenin bedeli | Kişiye göre değişir: kimsesizi arayan olmaz, lordun oğlu başınızı yakar. Gören olup olmadığı da sayılır |
 | Halk | Kendi işi olur, oyuncuyu hatırlar, kendiliğinden laf atar, yalan söyler |
 | Anlatım | Kısa ve vurucu, iki üç cümle. Diyalog olunca halk karşılıklı konuşur |
@@ -29,8 +29,10 @@ Ayrıntı ve kaynaklar: `rapor/oynanis.html` (9 konu, 42 kaynak). Kodun yeri: `K
 Baron'un çıkardığı, Enes'e ait olmayan ayrıntılar:
 
 - Söylentinin gerçek çıkmasıyla halkın yalan söylemesi şöyle bağdaşır: söylentinin arkasında hep gerçek bir olay durur, anlatan kişi onu çarpıtabilir ya da saklayabilir.
-- Söylenti duyulduğu an hedef yerin kaydına yazılır, usta orayı kurarken bu kayda uymak zorundadır.
+- Söylenti duyulduğu an hedef yerin kaydına yazılır. Kod orayı kurarken önce söylentiyi yerleştirir, kalanını listelerden onun etrafına doldurur. Yer önceden kurulmuşsa söylenti var olan kişi ve yerlere bağlanır.
 - Yer hazırlığı bir kez yapılır ve kayda geçer. Usta sonradan yeni demirci uyduramaz, ölen dükkâncının yeri boş kalır.
+- Kasabalar birbirine benzemesin diye hazır kasaba değil parça tutulur: ad, iş, huy, istek, sır, akrabalık, dert. Parçalar birbirine uyacak kurallarla eşlenir, yakında çıkan parça bir süre yeniden çıkmaz.
+- Yapay zekâsız ustada söylenti de hazır kalıptan gelir.
 
 ## Adımlar
 
