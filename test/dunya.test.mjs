@@ -39,7 +39,7 @@ test('beş sonuç ve toplu söz kurallı ustada çalışır', () => {
   for (const sonuc of ['kusursuz', 'basari', 'bedelli', 'basarisiz', 'felaket']) {
     const { m, p } = kur(), c = kuralliUsta(m, { oyuncu: p, eylem: 'kapıyı omuzluyorum', sonuc, zar: { dogal: 10, basari: true }, digerleri: [{ ad: 'Ece', metin: 'ışık tutuyorum' }] });
     assert.ok(c.anlati.includes('Ece')); for (const o of c.olaylar) m.uygula(o, p);
-    const s = istemKur(m, { metin: 'x', sonuc, oyuncu: p, zar: {}, digerleri: [{ ad: 'Ece', metin: 'ışık' }] });
-    assert.ok(s.includes('SONUÇ SINIFI: ' + sonuc) && s.includes('Ece: <<<ışık>>>'));
+    const s = istemKur(m, { metin: 'x', sonuc, oyuncu: p, zar: {}, digerleri: [{ kim: 'p2', ad: 'Ece', metin: 'ışık' }] });
+    assert.ok(s.includes('SONUÇ SINIFI: ' + sonuc) && s.includes('Ece (p2): <<<ışık>>>'));
   }
 });

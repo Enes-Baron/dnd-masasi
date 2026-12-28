@@ -108,7 +108,7 @@ export function istemKur(m, is) {
   const ani = ilgiliAnilar(k, y).map((a) => `${a.gun}. gün: ${a.metin}`), acilis = acilislar(k.gunluk), sonuc = sonucu(i), olay = kendiliginden(m, i);
   const ek = [
     sonuc && `SONUÇ SINIFI: ${sonuc}`,
-    i.digerleri?.length && `Aynı anda öteki oyuncular da söylüyor, hepsini tek anlatıda karşıla:\n${i.digerleri.map((d) => `${d.ad}: <<<${d.metin}>>>`).join('\n')}`,
+    i.digerleri?.length && `Aynı anda öteki oyuncular da söylüyor, hepsini tek anlatıda karşıla:\n${i.digerleri.map((d) => `${d.ad} (${d.kim}): <<<${d.metin}>>>`).join('\n')}`,
     olay && `Şimdi kendiliğinden şu olsun, sahneye doğalca kat: ${olay}`,
     acilis.length && `Anlatıya bunlarla başlama: ${acilis.map((a) => `"${a}"`).join(', ')}`,
   ].filter(Boolean).join('\n');
