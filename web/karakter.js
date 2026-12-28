@@ -24,7 +24,7 @@ function tabla(kap) {
 
 // bitti(form) sunucuya yollar; vazgec verilirse geri dönüş düğmesi çıkar.
 export function karakterFormu(perde, { bitti, vazgec }) {
-  const f = { ad: '', irk: 'insan', sinif: SINIFLAR[0].id, nitelik: hazirNitelik(SINIFLAR[0]), gorunus: '', gecmis: '', amac: '', korku: '', memleket: '', dost: '', hasim: '', grup: '', tohum: kimlik(4) };
+  const f = { ad: '', irk: 'insan', sinif: SINIFLAR[0].id, nitelik: hazirNitelik(SINIFLAR[0]), gorunus: '', gecmis: '', amac: '', korku: '', memleket: '', dost: '', hasim: '', grup: '', etiketler: ['', '', ''], tohum: kimlik(4) };
   const tab = el('.tabla'), yazi = el('div'), adim = el('.adim'), bas = el('.bas'), alt = el('.alt'), form = el('form', { autocomplete: 'off' }, bas, adim, alt); tab.append(yazi); perde.className = 'acik'; koy(perde, el('.yap', {}, tab, form)); const T = tabla(tab); let n = 0;
   const goster = () => { T.goster(f); isim(); }, isim = () => koy(yazi, el('h2', {}, f.ad || 'Adsız'), el('small', {}, `${IRKLAR.find((q) => q.id === f.irk).ad} ${SINIFLAR.find((q) => q.id === f.sinif).ad.toLocaleLowerCase('tr')}`));
   const alan = (ad, k, max, ipucu, uzun) => el('label', {}, el('span', {}, ad), el(uzun ? 'textarea' : 'input', { value: f[k], maxLength: max, placeholder: ipucu, rows: uzun ? 3 : undefined, oninput: (e) => { f[k] = e.target.value; if (k === 'ad') isim(); } }));
@@ -40,12 +40,12 @@ export function karakterFormu(perde, { bitti, vazgec }) {
       }; ciz(); return [k];
     }],
     ['Bu dünyada kimin var?', () => [el('p', {}, 'Yazdıkların dünyaya yerleşir: köyün haritaya konur, dostun da hasmın da orada yaşar. Boş bırakabilirsin.'), alan('Memleketin', 'memleket', 28, 'Doğduğun yerin adı'), alan('Eski bir dostun', 'dost', 28, 'Seni görünce sevinecek biri'), alan('Hesabı kapanmamış biri', 'hasim', 28, 'Seni görünce sevinmeyecek biri'), el('label', {}, el('span', {}, 'Bir toplulukla bağın'), el('select', { onchange: (e) => { f.grup = e.target.value; } }, GRUPLAR.map(([v, ad]) => el('option', { value: v, selected: f.grup === v }, ad))))]],
-    ['Seni yola çıkaran ne?', () => [alan('Geçmişin', 'gecmis', 400, 'Buraya kadar nasıl geldin?', true), alan('Ne istiyorsun?', 'amac', 160, 'Uğruna her şeyi yapacağın şey'), alan('Neden korkarsın?', 'korku', 120, 'Usta bunu bilecek'), alan('Dışarıdan nasıl görünürsün?', 'gorunus', 160, 'Yara izi, ses, yürüyüş')]],
+    ['Seni yola çıkaran ne?', () => [el('fieldset.uc', {}, el('legend', {}, 'Seni anlatan üç söz'), ['eski korsan', 'borçlu', 'yılandan korkar'].map((ornek, i) => el('input', { value: f.etiketler[i], maxLength: 24, placeholder: ornek, ariaLabel: `${i + 1}. söz`, oninput: (e) => { f.etiketler[i] = e.target.value; } }))), alan('Geçmişin', 'gecmis', 400, 'Buraya kadar nasıl geldin?', true), alan('Ne istiyorsun?', 'amac', 160, 'Uğruna her şeyi yapacağın şey'), alan('Neden korkarsın?', 'korku', 120, 'Usta bunu bilecek'), alan('Dışarıdan nasıl görünürsün?', 'gorunus', 160, 'Yara izi, ses, yürüyüş')]],
   ];
   const ciz = () => {
     koy(bas, el('div', {}, el('small', {}, `${n + 1} / ${ADIM.length}`), el('h2', {}, ADIM[n][0])), n < 2 && el('button', { type: 'button', onclick: () => { f.tohum = kimlik(4); goster(); } }, 'Tipini değiştir')); koy(adim, ...ADIM[n][1]()); adim.scrollTop = 0;
     koy(alt, n || vazgec ? el('button.yalin', { type: 'button', onclick: () => { if (n) { n--; ciz(); } else { T.kapat(); vazgec(); } } }, 'Geri') : el('span'), el('button.ana', { type: 'submit' }, n === ADIM.length - 1 ? 'Masaya otur' : 'Devam')); if (n !== 1 && n !== 2 && innerWidth > 900) adim.querySelector('input')?.focus();
   };
-  form.onsubmit = (e) => { e.preventDefault(); if (n === 0 && f.ad.trim().length < 2) return uyar('Önce bir ad yaz, en az iki harf.'); if (n < ADIM.length - 1) { n++; ciz(); } else bitti(structuredClone(f)); };
+  form.onsubmit = (e) => { e.preventDefault(); if (n === 0 && f.ad.trim().length < 2) return uyar('Önce bir ad yaz, en az iki harf.'); if (n < ADIM.length - 1) { n++; ciz(); } else bitti({ ...structuredClone(f), etiketler: f.etiketler.map((s) => s.trim()).filter(Boolean) }); };
   goster(); ciz(); return { kapat() { T.kapat(); } };
 }
