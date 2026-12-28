@@ -648,7 +648,7 @@ export class Masa {
   }
   hamleMetni(s) {
     const p = s.oyuncu, z = s.zar, l = [s.soz && `dedi: “${s.soz}”`, s.eylem && `yaptı: <<<${s.eylem}>>>`].filter(Boolean); if (s.once === 'eylem') l.reverse();
-    const sonuc = s.kesin ? s.kesin.metin : z?.yuz === 20 ? `ZAR SONUCU (${z.neden}): ${{ kusursuz: 'KUSURSUZ BAŞARI', felaket: 'FELAKET', bedelli: 'BAŞARDI AMA BEDELİ VAR: istediği oldu, karşılığında hemen somut bir bedel ödedi', basari: 'BAŞARI', basarisiz: 'BAŞARISIZLIK: olmadı, ama durum değişti ve başka bir yol açıldı' }[s.sonuc]}. SONUÇ SINIFI: ${s.sonuc}` : s.eylem ? 'Küçük iş, oldu.' : 'Yalnız konuştu, karşılık bekliyor.';
+    const sonuc = s.kesin ? s.kesin.metin : z?.yuz === 20 ? `ZAR SONUCU (${z.neden}): ${{ kusursuz: 'KUSURSUZ BAŞARI', felaket: 'FELAKET', bedelli: 'BAŞARDI AMA BEDELİ VAR: istediği oldu, karşılığında hemen somut bir bedel ödedi', basari: 'BAŞARI', basarisiz: 'BAŞARISIZLIK: istediği OLMADI, engel yerinde duruyor. Yerine geçit, yarık, eşya ya da ipucu verme' }[s.sonuc]}. SONUÇ SINIFI: ${s.sonuc}` : s.eylem ? 'Küçük iş, oldu.' : 'Yalnız konuştu, karşılık bekliyor.';
     const kurban = s.kurban ? ` İşkence gören ${s.kurban.ad}. ${s.zar.basari ? 'Çözüldü ve konuştu; ne bildiyse "sir" olarak yaz. Bedelli başarıda söylediğinin bir kısmı yalan olabilir.' : 'Konuşmadı; kurtulup saldırabilir ("kisi_saldirir"), bayılabilir ya da yanlış bilgi verebilir.'} Kurbanın ve görenlerin tavrı ile haber işlendi, onları yeniden yazma.` : '';
     const geldi = (s.gelen ?? []).map((id) => this.yer().kisiler.find((q) => q.id === id)?.ad).filter(Boolean).map((ad) => ` ${ad} artık burada, oyuncu onunla konuşuyor; cevabı kendi ağzından ver.`).join('');
     let ek = '';
@@ -661,7 +661,8 @@ export class Masa {
     return `${p.ad} (${p.id}) ${l.join(' ve ')}. ${sonuc}${geldi}${ek}${s.olu ? ` ${s.olu} ÖLÜ, ceset kıpırdamaz ve cevap vermez.` : ''}${s.dirilt ? ' Diriltme tuttu, "dirilt" olayını yaz.' : ''}${kurban}${s.etki ? ` BUNU OYUN İŞLEDİ, anlat ama olay yazma: ${s.etki}` : ''}`;
   }
   zarYaz(p, b) {
-    if (b.yuz === 10) { this.yaz('zar', `Şans zarı: ${b.dogal}. ${{ felaket: 'Ufak bir aksilik.', kusursuz: 'Hoş bir tesadüf.', basari: 'Sorunsuz.' }[b.sonuc]}`, p.ad); return; }
+    // Sorunsuz geçen küçük iş günlüğü doldurmaz; yalnız 1 ve 10 yazılır
+    if (b.yuz === 10) { const not = { felaket: 'Ufak bir aksilik.', kusursuz: 'Hoş bir tesadüf.' }[b.sonuc]; if (not) this.yaz('zar', `Şans zarı: ${b.dogal}. ${not}`, p.ad); return; }
     this.yaz('zar', `${NITELIKLER.find((n) => n[0] === b.beceri)[1]}: ${b.dogal} ${b.ek < 0 ? '-' : '+'} ${Math.abs(b.ek)} = ${b.toplam}, gereken ${b.zorluk}. ${{ kusursuz: 'Kusursuz!', felaket: 'Felaket.', basari: 'Oldu.', bedelli: 'Oldu ama bedeli var.', basarisiz: 'Olmadı.' }[b.sonuc]}`, p.ad);
   }
   async hamleIsle(p, h, kacildi) {

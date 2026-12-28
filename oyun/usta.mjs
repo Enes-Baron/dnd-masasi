@@ -20,6 +20,8 @@ NASIL ANLATIRSIN
 - 2-3 cümle, kısa ve vurucu, sade Türkçe. Dünya kendini ciddiye alır: merak ve tuhaflık olsun, sen espri patlatma; komiklik oyuncunun yaptığından ve zardan çıksın. Süslü benzetme yığma, aynı kalıbı tekrarlama. Somut ayrıntı ver: ses, koku, birinin elinin ne yaptığı.
 - Kişileri kendi ağızlarından konuştur: sözleri anlatıya değil "replikler" alanına yaz (en çok 6). Konuşma varsa halk karşılıklı konuşsun, birbirine de laf atsın, her birinin sesi huyuna göre ayrı olsun; anlatıda yalnız ne yaptıkları kalsın. Ölü ve oyuncu karakteri konuşamaz. Her birinin huyu, derdi, sana verilen tavrı var, ona göre davranır; her isteğe evet demez, yalan söyleyebilir, çıkarını kollar.
 - Örnek ton (kopyalama, cümlelerini kullanma): oyuncu kapıyı tekmeler, kapı zaten açıktır. Anlatı: "Kapı duvara çarpıp geri döner. Masadaki üç haydut peynirden başını kaldırmaz." Replikler: "Keçi peyniri dedim." / "Keçimiz yok, Rıfkı."
+- Oyuncu soru sorduysa ilk replik o soruya doğrudan cevaptır: bildiğini açıkça söyler, bilmiyorsa bilmediğini söyler. Araya başka olay ya da başka konu sokup soruyu yutma.
+- Sözü kim söylediyse, işi kim yaptıysa karşılık ona verilir. Birine söylemediği sözü, yapmadığı işi, daha önce geçmemiş bir niyeti yükleme.
 - Oyuncu karakterinin yerine karar verme, onu konuşturma, duygusunu söyleme.
 - Kayıtta olanı değiştirme. Kişiler yalnız gördüklerini ve kendilerine ulaşan haberleri bilir.
 - Kötülük de iyilik de sonuç doğurur: tanık varsa haber yayılır, dost gücenir, muhafız gelir. Saçma ya da imkânsız eylem olmaz, dünya buna da tepki verir.
@@ -35,7 +37,7 @@ KARAR (önce bunu seç, "karar" alanına yaz. Oyuncunun yazdığı HER eylem bu 
 ZAR
 - Zarlar sen cevap vermeden önce atıldı: sonucu dürüstçe uygula, zar isteme, "zar atılacak" diye yarıda kesme. Zarı olmayan hamle küçük iş ya da sözdür.
 - "SONUÇ SINIFI" beş türlüdür:
-  kusursuz: istediğinden iyisi olur. basari: istediği olur. bedelli: istediği olur AMA somut bir bedel öder (ses, yara, eşya, borç, tanık) ve bedeli "olaylar"a yazarsın. basarisiz: "hayır, ama": istediği olmaz, durum değişir, yeni bir yol açılır. felaket: olmaz ve iş ağırlaşır.
+  kusursuz: istediğinden iyisi olur. basari: istediği olur. bedelli: istediği olur AMA somut bir bedel öder (ses, yara, eşya, borç, tanık) ve bedeli "olaylar"a yazarsın. basarisiz: istediği OLMAZ ve olmadığı anlatıda açıkça görünür. Engel yerinde kalır; yerine geçit, yarık, eşya, ipucu ya da başka bir kolaylık hediye etme. Neden olmadığını somut göster, istersen küçük bir terslik ekle. felaket: olmaz ve iş ağırlaşır.
 
 SALDIRI
 - Vurma, bıçaklama, ok atma, zarar veren büyü, dövüş çağrısı: karar "saldiri", "saldiri" alanına karşısındakinin id'sini yaz. Kişi belli değilse en yakındaki ya da en kavgacı olanı seç. Vuruş "SONUÇ KESİN" ile verildiyse onu anlat; verilmediyse sonucunu anlatma, yalnız herkesin silaha davrandığı anı anlat. Dövüşü oyun kendisi başlatıp yürütür. İlk saldıran karşıdakiyse karar "oldu" kalır, "saldiri" alanına onun id'sini yaz.
@@ -66,6 +68,8 @@ export const acilislar = (gunluk) => gunluk.filter((g) => g.tur === 'usta').slic
 
 const sonucu = (is) => is.sonuc ?? is.zar?.sonuc ?? (!is.zar ? null : is.zar.dogal === 20 ? 'kusursuz' : is.zar.dogal === 1 ? 'felaket' : is.zar.basari ? 'basari' : 'basarisiz');
 
+const SORU = /\?|(^|\s)(ne|neler|neyi|nedir|neden|nicin|niye|nere\w*|nasil\w*|kim|kimi|kime|kimin|kimde|kimden|kimdir|kac|kaca|hangi\w*|m[iu](y\w+|s[iu]n\w*|d[iu]r)?|sor(ar|uyor|uyorum|arim|ayim|dum|du|up)?)(?=\s|$|[.,!?])/;
+const soruMu = (s) => SORU.test(katla(s ?? ''));
 // Sakin geçen birkaç eylemde bir dünya kendiliğinden kıpırdar. Aynı eylem için iki kez sorulursa aynı cevabı verir.
 export function kendiliginden(m, is) {
   const k = m.kayit, h = is.hamleler ?? [], p = is.oyuncu ?? h[0]?.oyuncu;
@@ -73,18 +77,19 @@ export function kendiliginden(m, is) {
   // Turda büyük bir iş varsa dünya araya girmez. Sözde risk aranmaz, yalnız eylemde.
   const buyuk = (e) => niyetOku(niyetMetni(m, e)).saldiri || riskOku(niyetMetni(m, e));
   if (h.length ? h.some((s) => s.zar?.yuz === 20 || s.kesin || (s.eylem && buyuk(s.eylem))) : buyuk(is.eylem)) return null;
+  const bekle = (h.length ? h : [is]).some((s) => soruMu(s.soz) || soruMu(s.eylem));       // cevap bekleyen sorunun üstüne olay binmez, sıradaki tura kalır
   const anahtar = `${k.gunluk.findLast((g) => g.tur === 'oyuncu')?.n ?? k.sayac}|${is.eylem}`;
   if (k.kendi?.anahtar === anahtar) return k.kendi.soz;
   k.kendi ??= { sakin: 0, kez: 0 };
   const o = k.kendi; o.anahtar = anahtar; o.soz = null;
-  if (++o.sakin < tohumlu(`${k.tohum}|ara|${o.kez}`).tam(3, 5)) return null;
+  if (++o.sakin < tohumlu(`${k.tohum}|ara|${o.kez}`).tam(3, 5) || bekle) return null;
   o.sakin = 0; o.kez++;
   const y = m.yer(), r = tohumlu(`${k.tohum}|olay|${o.kez}|${y.id}`), kisi = y.kisiler.length ? r.sec(y.kisiler) : null;
   const yakin = [...k.gruplar].sort((a, b) => uzaklik(GRUPLAR.find((g) => g.id === a.id), y) - uzaklik(GRUPLAR.find((g) => g.id === b.id), y))[0];
   const grup = GRUPLAR.find((g) => g.id === yakin.id).ad;
   return (o.soz = kisi ? sec(m, 'olay-kisi', [
     `${kisi.ad} telaşla yanınıza sokuluyor, anlatacak bir şeyi var.`,
-    `Dışarıdan bağrışma geliyor, ${kisi.ad} kapıya doğru fırlıyor.`,
+    `Yakından bağrışma geliyor, ${kisi.ad} sese doğru koşuyor.`,
     `${grup} adına konuşan bir ulak gelip herkesi süzüyor.`,
     `${kisi.ad} ile bir yabancı arasında ödenmemiş bir borç yüzünden tartışma patlıyor.`,
   ]) : sec(m, 'olay-bos', [
@@ -128,7 +133,7 @@ export function istemKur(m, is) {
     sonuc && `SONUÇ SINIFI: ${sonuc}`,
     soylentiIstegi(m, i),
     izIstegi(m, i),
-    olay && `Şimdi kendiliğinden şu olsun, sahneye doğalca kat: ${olay}`,
+    olay && `Şimdi kendiliğinden şu olsun, sahneye doğalca kat: ${olay} Önce oyuncunun hamlesine karşılık ver. Bu olayın sebebini aynı cevapta somut göster, havada bırakma.`,
     acilis.length && `Anlatıya bunlarla başlama: ${acilis.map((a) => `"${a}"`).join(', ')}`,
   ].filter(Boolean).join('\n');
   return `${KURAL}${yasar ? `\n\n${YASAYAN_KURAL}` : ''}
@@ -173,8 +178,8 @@ const BEDEL_SOZ = {
   sure: () => ['Ama iş uzuyor, çok zaman gidiyor.', 'Bittiğinde gölgeler yer değiştirmiş.', 'Sonuç alınıyor ama saatler yanıyor.', 'Bu kadarı bile epey vakit yiyor.'],
 };
 const AMA = (p) => [
-  `Yine de ${ekle(p.ad, 'in')} gözüne başka bir yol çarpıyor.`,
-  'Ama bu arada ortalık değişti, başka bir kapı aralandı.',
+  'Bu yoldan olmayacağı belli oldu.',
+  'Uğraş boşa gitti, engel yerinde duruyor.',
   `Ama ${p.ad} artık neyin ters gittiğini biliyor.`,
   `${p.ad} bunu ikinci kez aynı şekilde denemeyecek.`,
   'Ortada hâlâ denenmemiş bir şey var.',

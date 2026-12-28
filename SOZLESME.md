@@ -60,4 +60,4 @@ Yeni masalar `surum: 3` ile açılır. Sürüm 1 ve 2 kayıtların dünyası, ad
 
 **Yazıyla yolculuk** (`oyun/yolculuk.mjs`). Eylem kutusuna yazılan bilinen ya da komşu yer ("Vade Kuyu'ya git", "hana dön", "kuzeybatıya yürü") haritadaki `git` ile aynı yoldan yürür: zar yok, süre, yol kesilmesi, engeller ve `yol` olayı aynıdır. Konuşma sözü taşımaz. Nereye olduğu belli değilse ("yola devam ediyorum") yer değişmez, usta yol ayrımını söyler, öneriler komşu yerlerdir.
 
-**Zar.** Günlük fiil (sor, konuş, bak, git...) emir, mastar, geniş ya da şimdiki zamanda şans zarıdır; beceri fiili kendi niteliğine gider; tanınmayan iş Bilgelik 11 ister.
+**Zar.** Günlük fiil (sor, konuş, bak, git...) emir, mastar, geniş ya da şimdiki zamanda şans zarıdır; beceri fiili kendi niteliğine gider; tanınmayan iş Bilgelik 11 ister. Sorunsuz şans zarı günlüğe yazılmaz. Başarısız zarda engel yerinde kalır, usta yerine geçit ya da ipucu vermez. Kendiliğinden olay, cevap bekleyen sorunun üstüne binmez.

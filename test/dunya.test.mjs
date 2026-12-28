@@ -35,6 +35,20 @@ test('sakin eylemlerde ara sıra olay olur, üst üste gelmez', () => {
   const l = []; for (let i = 0; i < 20; i++) { m.kayit.sayac++; const is = { oyuncu: p, eylem: 'etrafa bakınıyorum' }, a = kendiliginden(m, is); assert.equal(kendiliginden(m, is), a); l.push(a); }
   assert.ok(l.filter(Boolean).length >= 3); assert.ok(l.every((x, i) => !x || !l[i + 1]));
 });
+test('cevap bekleyen sorunun üstüne olay binmez, sonraki sakin tura kalır', () => {
+  const { m, p } = kur(); m.yer().dusmanlar = []; const dene = (is) => { m.kayit.sayac++; return kendiliginden(m, { oyuncu: p, ...is }); };
+  for (const soz of ['değerli bişeyler var mıdır', 'bu köz kimin', 'adın ne?', 'nereye gidiyorsun']) { m.kayit.kendi = { sakin: 9, kez: 1 }; assert.equal(dene({ eylem: '', hamleler: [{ oyuncu: p, soz }] }), null, soz); }
+  assert.ok(dene({ eylem: 'etrafa bakınıyorum' }));
+});
+test('başarısız zar ustaya yeni yol diye gitmez', () => {
+  const { m, p } = kur(), l = m.hamleMetni({ oyuncu: p, eylem: 'taşları iterim', once: 'eylem', sonuc: 'basarisiz', zar: { yuz: 20, neden: 'x', dogal: 5, basari: false } });
+  assert.match(l, /OLMADI, engel yerinde/); for (const s of [l, istemKur(m, 'x')]) assert.doesNotMatch(s, /yeni bir yol açıl|başka bir yol açıl/);
+});
+test('sorunsuz şans zarı günlüğe yazılmaz, 1 ve 10 yazılır', () => {
+  const { m, p } = kur(), n = () => m.kayit.gunluk.filter((g) => g.tur === 'zar').length, a = n();
+  m.zarYaz(p, { yuz: 10, dogal: 5, sonuc: 'basari' }); assert.equal(n(), a);
+  m.zarYaz(p, { yuz: 10, dogal: 1, sonuc: 'felaket' }); m.zarYaz(p, { yuz: 10, dogal: 10, sonuc: 'kusursuz' }); assert.equal(n(), a + 2);
+});
 test('beş sonuç ve toplu söz kurallı ustada çalışır', () => {
   for (const sonuc of ['kusursuz', 'basari', 'bedelli', 'basarisiz', 'felaket']) {
     const { m, p } = kur(), e = m.oyuncu(m.karakterEkle(form('Ece'), 's').id), zar = { yuz: 20, neden: 'x', dogal: 10, basari: true };
