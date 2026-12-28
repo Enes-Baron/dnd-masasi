@@ -8,7 +8,7 @@ import { d, zarAt, ustalik, karakterKur, seviyeKontrol, esik } from './kurallar.
 import { istemKur, kuralliUsta, tavirSoz } from './usta.mjs';
 import { sor, jsonAyikla } from './yz.mjs';
 import { ekle } from './dil.mjs';
-import { niyetOku, hedefBul, sinirAsar, SINIR, hortlayan, cumleAt, tekrarMi, askida, katla, riskOku } from './niyet.mjs';
+import { niyetOku, hedefBul, sinirAsar, SINIR, hortlayan, cumleAt, tekrarMi, askida, katla, riskOku, iskenceMi } from './niyet.mjs';
 
 const kimlik = (n = 6) => randomBytes(n).toString('hex');
 const kis = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v || 0)));
@@ -213,6 +213,14 @@ export class Masa {
     k.oneriler = [];
     k.bekleyen = { kim: p.id, beceri: sn.ana, zorluk: kis((n.olum ? Math.min(22, b.zirh + 2 + Math.ceil(x.can / 8)) : b.zirh) + (acemi ? 3 : 0), 5, 25), neden: `${x.ad}: ${n.olum ? 'tek darbede bitirmek' : n.buyu ? 'büyüyü tutturmak' : 'vurmak'}`, eylem, vurus: { hedef: x.id, olum: n.olum, buyu: n.buyu } };
   }
+  // İşkencenin bedeli zar tutsa da tutmasa da ödenir
+  iskenceIsle(p, id) {
+    const y = this.yer(), x = y.kisiler.find((q) => q.id === id); if (!x) return null;
+    const isle = (q, n, s) => { q.tavir = kis(q.tavir + n, -100, 100); q.hafiza.push(s); q.hafiza = q.hafiza.slice(-10); }, tanik = y.kisiler.filter((q) => q !== x);
+    isle(x, -80, `${p.ad} bana işkence etti`); for (const t of tanik) isle(t, -30, `${p.ad} gözümün önünde ${ekle(x.ad, 'e')} işkence etti`);
+    if (tanik.length) this.haber(`${p.ad}, ${ekle(y.ad, 'de')} ${ekle(x.ad, 'e')} işkence etti.`, 3, -20);
+    return x;
+  }
   async vurusCoz(p, b, { dogal, toplam, basari }) {
     const y = this.yer(), h = y.dusmanlar.find((q) => q.id === b.vurus.hedef), sn = sinif(p.sinif), v = b.vurus; if (!h) return { metin: 'SONUÇ KESİN: Hedef artık orada değil, eylem boşa gitti.' };
     if (v.buyu && p.mana > 0) p.mana--;
@@ -261,8 +269,11 @@ export class Masa {
     if (sinirAsar(metin)) { this.yaz('oyuncu', metin, p.ad); this.sinirCek(); this.duyur(); return {}; }
     const savasta = !!k.savas, n = niyetOku(metin), h = this.hedefi(metin, secili), y = this.yer();
     if (n.saldiri && !h.hedef && !h.olu && y.kisiler.length > 1) return { hata: 'Kime? Adını yaz ya da önce figürüne tıkla.', metin };
+    const isk = !savasta && !h.olu && iskenceMi(metin);
+    if (isk && !h.hedef && y.kisiler.length > 1) return { hata: 'Kime? Adını yaz ya da önce figürüne tıkla.', metin };
     return this.kilitle(async () => {
       this.yaz('oyuncu', metin, p.ad); this.duyur();
+      if (isk && y.kisiler.includes(h.hedef)) { k.oneriler = []; k.bekleyen = { kim: p.id, ...riskOku(metin), zorluk: h.hedef.huy === 'korkak' ? 10 : 14, neden: `${h.hedef.ad}: çözülüp konuşacak mı`, eylem: metin, iskence: h.hedef.id }; return; }
       if (h.hedef && (n.saldiri || (n.zayif && (h.adiyla || savasta)))) { this.vurusKur(p, h.hedef, metin); return; }
       const s = await this.ustayaSor({ oyuncu: p, eylem: metin, hedef: secili, metin: `${p.ad} (${p.id}) şunu yapıyor: <<<${metin}>>>${k.savas ? '\nDövüş sürüyor, bu onun tek hamlesi. Zarar vermeye çalışıyorsa karar "saldiri".' : ''}${h.olu ? `\n${h.olu.ad} ÖLÜ. Eylem cesedine yöneliyor, ceset kıpırdamaz ve cevap vermez.` : ''}` });
       if (!s.zar && !s.sinir) { if (savasta && k.savas && this.sirada()?.id === pid) await this.sonraki(); else if (!k.savas) this.zaman(.25); }
@@ -286,7 +297,8 @@ export class Masa {
         if (k.savas) await this.sonraki(); return;
       }
       this.diriltme = basari && niyetOku(b.eylem).dirilt;
-      await this.ustayaSor({ oyuncu: p, eylem: b.eylem, zar: { dogal, toplam, basari }, dirilt: this.diriltme, metin: `${p.ad} (${p.id}) şunu yapmıştı: <<<${b.eylem}>>>\nZAR SONUCU (${ad}, ${b.neden}): ${dogal === 20 ? 'KUSURSUZ BAŞARI' : dogal === 1 ? 'FELAKET' : basari ? (toplam - b.zorluk >= 5 ? 'RAHAT BAŞARI' : 'KIL PAYI BAŞARI') : (b.zorluk - toplam >= 5 ? 'AÇIK BAŞARISIZLIK' : 'KIL PAYI BAŞARISIZLIK')}. Sonucu anlat ve olayları yaz.${this.diriltme ? ' Diriltme tuttu: "dirilt" olayını yaz.' : ''}` });
+      const kurban = b.iskence && this.iskenceIsle(p, b.iskence);
+      await this.ustayaSor({ oyuncu: p, eylem: b.eylem, zar: { dogal, toplam, basari }, dirilt: this.diriltme, kurban, metin: `${p.ad} (${p.id}) şunu yapmıştı: <<<${b.eylem}>>>\nZAR SONUCU (${ad}, ${b.neden}): ${dogal === 20 ? 'KUSURSUZ BAŞARI' : dogal === 1 ? 'FELAKET' : basari ? (toplam - b.zorluk >= 5 ? 'RAHAT BAŞARI' : 'KIL PAYI BAŞARI') : (b.zorluk - toplam >= 5 ? 'AÇIK BAŞARISIZLIK' : 'KIL PAYI BAŞARISIZLIK')}. Sonucu anlat ve olayları yaz.${this.diriltme ? ' Diriltme tuttu: "dirilt" olayını yaz.' : ''}${kurban ? ` İşkence gerçekten oldu, ${kurban.ad} (${kurban.id}) bunu yaşadı. ${basari ? 'Çözüldü ve konuştu; ne bildiyse "sir" olarak yaz. Kıl payı başarıda söylediğinin bir kısmı yalan olabilir.' : 'Konuşmadı; kurtulup saldırabilir ("kisi_saldirir"), bayılabilir ya da yanlış bilgi verebilir.'} Kurbanın ve görenlerin tavrı ile haber işlendi, onları yeniden yazma.` : ''}` });
       this.diriltme = false;
       if (savasta && k.savas && this.sirada()?.id === pid) await this.sonraki(); else if (!k.savas) this.zaman(.25);
     });

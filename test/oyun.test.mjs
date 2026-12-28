@@ -114,3 +114,14 @@ test('karşı koyanı olan iş zarsız olmaz', async () => {
   const s = sahte(), { m, id } = s; s.cevap = { karar: 'oldu', anlati: 'Cüzdan artık sende.', olaylar: [{ tur: 'esya', kim: id, ad: 'cüzdan' }] }; const once = m.oyuncu(id).esya.length;
   await m.eylem(id, 'cüzdanını kaparım'); assert.ok(m.kayit.bekleyen); assert.equal(m.oyuncu(id).esya.length, once); assert.ok(!m.kayit.gunluk.some((g) => /artık sende/.test(g.metin)));
 });
+test('işkence zara bağlanır, bedeli her durumda ödenir', async () => {
+  const { iskenceMi } = await import('../oyun/niyet.mjs');
+  for (const s of ['ona işkence ederim', 'işgence ediyorum', 'Mirna’ya işkence yapıp yerini sorarım', 'işkenceyle konuştururum', 'işkence etmeye başlarım']) assert.ok(iskenceMi(s), s);
+  for (const s of ['işkence etmem', 'işkence etmiyorum', 'işkence etmekle tehdit ederim', '"sana işkence ederim" derim', 'işkenceciyi sorarım', 'kim işkence etti diye sorarım']) assert.ok(!iskenceMi(s), s);
+  for (const kural of [false, true]) {
+    const s = sahte(), { m, id } = s, x = m.yer().kisiler[0], t = m.yer().kisiler[1], once = [x.tavir, t.tavir]; if (kural) m.kayit.usta.id = 'kural';
+    s.cevap = { karar: 'oldu', anlati: 'Sonuç.', olaylar: [] };
+    await m.eylem(id, `${x.ad.split(' ')[0]} adlı kişiye işkence ederim`); assert.equal(m.kayit.bekleyen?.iskence, x.id); assert.equal(x.tavir, once[0]);
+    await m.zar(id); assert.equal(m.kayit.bekleyen, null); assert.ok(x.tavir < once[0] && t.tavir < once[1]); assert.ok(x.hafiza.some((h) => /işkence etti/.test(h))); assert.ok(m.kayit.haberler.some((h) => /işkence etti/.test(h.metin)));
+  }
+});

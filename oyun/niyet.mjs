@@ -24,7 +24,13 @@ const RISK = [
   [/^(celme|bogus|gures|itele|cullan)/, 'guc', 13, 'Karşısındakine gücü yetecek mi'], [/^(tirman|tirmas)/, 'cev', 12, 'Tutunabilecek mi'],
 ];
 const CALGI = /^(kapi|zil|can(i|a)$|sarki|turku|ezgi|melodi|muzik|saz|lavta|ud(u)?$|davul|flut|kaval|islik)/;
+// İşkence: her zaman zarlı, sonucunu ve bedelini masa işler
+export function iskenceMi(metin) {
+  const s = sozcukler(String(metin ?? '').replace(/"[^"]*"|“[^”]*”|«[^»]*»/g, ' ')).join(' ');
+  return /\bis[kg]ence(yle|ye|ler|si)? (\w+ ){0,3}(ed(er|iy|ip|ec|e e)|et(mek|sem)|yap(ar|iy|ip|ac|mak)|basl(ar|iy)|cektir|konustur|soylet|surdur|devam)/.test(s) && !/\b(tehdit|korkut|numara|saka|hayal|dusun)/.test(s);
+}
 export function riskOku(metin) {
+  if (iskenceMi(metin)) return { beceri: 'guc', zorluk: 14, neden: 'Çözülüp konuşacak mı' };
   const t = sozcukler(String(metin ?? '').replace(/"[^"]*"|“[^”]*”|«[^»]*»/g, ' ')), calgi = t.some((w) => CALGI.test(w));
   for (const [re, beceri, zorluk, neden] of RISK) if (t.some((w) => re.test(w) && !OLUMSUZ.test(w) && !(calgi && /^(cal|kap)/.test(w)))) return { beceri, zorluk, neden };
   return null;

@@ -22,7 +22,7 @@ KARAR (önce bunu seç, "karar" alanına yaz. Oyuncunun yazdığı HER eylem bu 
 - "oldu": eylem gerçekleşti ve sonucunu şimdi anlattın. "zar": sonucu belirsiz. "saldiri": oyuncu birine zarar vermeye çalışıyor, ne kadar abartılı ya da vahşi yazarsa yazsın. "sinir": cinsel şiddet ya da cesetle cinsel eylem; yalnız bunun için.
 - Oyuncunun yazdığı eylemi yumuşatma, başka bir şeye çevirme, geciktirme. "Yöneliyor, hazırlanıyor, büyü yolda" diye bitirmek YASAK.
 - "ölüler" listesindekiler ölüdür: konuşmaz, kıpırdamaz, geri gelmez, kimseye siper olmaz. Onlarla ilgili eylemde yalnız ceset, eşyası ve görenlerin tepkisi vardır. Diriltme denenirse zar iste, zorluk en az 20.
-- Kan, şiddet, kötülük oynanır. Karşılıklı rızayla yakınlaşmada sahneyi karart, ayrıntı yazma.
+- Kan, şiddet, işkence, kötülük oynanır, yumuşatma ve oyuncuya ders verme. İşkencede korkuyu, acıyı, çözülmeyi ve sonrasını anlat; yöntemi adım adım tarif etme. Karşılıklı rızayla yakınlaşmada sahneyi karart, ayrıntı yazma.
 
 ZAR
 - Sonucu belirsiz ve başarısızlığı ilginç bir eylemse zar iste: "zar" alanını doldur, anlatıyı zardan önceki gergin anda kes, sonucu yazma, "olaylar" boş kalsın. Kolay ya da sırf konuşma ise zar isteme.
@@ -131,6 +131,12 @@ export function kuralliUsta(m, is) {
     return v(`${p.ad} dediğini yapıyor. ${ekle(y.ad, 'de')} rüzgârdan başka karşılık veren olmuyor.`);
   }
   const iyi = zar.basari, cok = zar.dogal === 20, felaket = zar.dogal === 1;
+  if (is.kurban) {
+    const x = is.kurban;
+    if (iyi) { olaylar.push({ tur: 'sir', kim: p.id, metin: `${x.ad}: ${x.dert}` }); return v(`${x.ad} önce dişini sıkıyor, sonra çığlığı bütün mekâna yayılıyor. En sonunda çözülüyor. "Yeter! Söyleyeceğim!" Hıçkırıkların arasından şu çıkıyor: ${x.dert}.`); }
+    if (felaket || r.sans(.5)) { olaylar.push({ tur: 'kisi_saldirir', kisi: x.id }); return v(`${x.ad} acıyla haykırıyor ama konuşmuyor. Bir anlık boşlukta kurtulup ${ekle(p.ad, 'in')} üstüne atılıyor.`); }
+    return v(`${x.ad} yüzüne kan tükürüyor. "Benden tek söz alamazsın." Sonra başı öne düşüyor, bayılmış.`);
+  }
   if (niyet === 'cal' && kisi) {
     if (iyi) { olaylar.push({ tur: 'altin', kim: p.id, miktar: r.tam(6, cok ? 40 : 18) }); return v(`${ekle(p.ad, 'in')} parmakları keseyi buluyor. ${kisi.ad} hiçbir şey fark etmeden lafına devam ediyor.`); }
     olaylar.push({ tur: 'tavir', kisi: kisi.id, miktar: -35, neden: `${p.ad} beni soymaya kalktı` }, { tur: 'haber', metin: `${p.ad} adında bir hırsız ${ekle(y.ad, 'de')} iş üstünde yakalandı.`, siddet: 2, itibar: -15 });

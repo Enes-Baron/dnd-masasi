@@ -29,6 +29,7 @@ Eklenebilir: oyuncunun haritaya not ve işaret koyması.
 ## Eylemler (28 Aralık)
 - Öldürme ve vuruş niyetini kod okur (`oyun/niyet.mjs`), zar hemen gelir; usta geçiştiremez. Karşı koyanı olan iş (çalma, itme, kandırma, tehdit) de zarsız olmaz.
 - Ölen kişi kodda ölüdür, usta geri getiremez; yalnız oyuncu diriltmeyi dener ve zar tutarsa döner. Cesedi yerde yatar, tıklanır.
+- İşkence oynanır (`iskenceMi`): hep zarlı, tutarsa kurban konuşur; kurban, görenler ve haber zardan bağımsız işlenir.
 - Cinsel şiddet ve ceset istismarı anlatılmaz: masa dışı tek söz, dünya değişmez, sıra oyuncuda kalır.
 - Deneme: `node arac/ustasor.mjs codex "eylem"`, `node arac/cesetkare.mjs`.
 
