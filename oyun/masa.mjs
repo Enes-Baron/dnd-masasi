@@ -11,7 +11,7 @@ import { sor, jsonAyikla } from './yz.mjs';
 import { ekle } from './dil.mjs';
 import { bolgeler, komsuMu } from '../web/ortak/bolge.mjs';
 import { uzakMi, ilkBolge, yerEtkisi, zarDokumu, sonucOku, tuttuMu, bolgeOku } from './alan.mjs';
-import { niyetOku, hedefBul, sinirAsar, SINIR, hortlayan, cumleAt, tekrarMi, askida, katla, riskOku, iskenceMi } from './niyet.mjs';
+import { bozuklar, bozukMu, niyetOku, hedefBul, sinirAsar, SINIR, hortlayan, cumleAt, tekrarMi, askida, katla, riskOku, iskenceMi } from './niyet.mjs';
 
 const kimlik = (n = 6) => randomBytes(n).toString('hex');
 const kis = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v || 0)));
@@ -65,7 +65,7 @@ export class Masa {
   gorunum() {
     const k = this.kayit, y = this.yer(), hrt = [];
     if (k.savas) for (const x of [...k.oyuncular, ...y.dusmanlar]) this.bolge(x);
-    for (const [id, bil] of Object.entries(k.bilinen)) { const q = this.ozet(id); hrt.push({ id, x: q.x, y: q.y, ad: q.ad, tur: q.tur, biyom: q.zemin, bolge: q.bolge, gidildi: bil === 2, tehdit: q.tehdit, ...(k.isaretler[id] && { isaret: k.isaretler[id] }) }); }
+    for (const [id, bil] of Object.entries(k.bilinen)) { const q = this.ozet(id); hrt.push({ id, x: q.x, y: q.y, ad: q.ad, tur: q.tur, biyom: q.zemin ?? q.biyom, bolge: q.bolge, gidildi: bil === 2, tehdit: q.tehdit, ...(k.isaretler[id] && { isaret: k.isaretler[id] }) }); }
     return {
       kod: k.kod, gun: k.gun, saat: k.saat, mesgul: this.mesgul, usta: k.usta, oneriler: k.oneriler, savas: k.savas, bekleyen: k.bekleyen, sozler: this.sozler.map(({ kim, metin }) => ({ kim, metin })), harita: hrt, bilinenSinir: BILINEN,
       yer: { id: y.id, x: y.x, y: y.y, ad: y.ad, tur: y.tur, turAd: YER_TURLERI[y.tur].ad, biyom: y.biyom, zemin: y.zemin, bolge: y.bolge, tehdit: y.tehdit, itibar: tavirSoz(y.itibar), notlar: y.notlar, bolgeler: bolgeler(y), nesneler: y.nesneler, dusmanlar: y.dusmanlar, oluler: this.oluler(y).filter((o) => o.tohum !== undefined && k.gun - o.gun <= 3).slice(-6).map(({ kisi, ...o }) => o), kisiler: y.kisiler.map((x) => ({ id: x.id, ad: x.ad, rol: x.rol, tohum: x.tohum, huy: x.hafiza.length ? x.huy : null, tavir: tavirSoz(this.tavirOf(x)), hafiza: x.hafiza.slice(-4) })) },
@@ -189,11 +189,12 @@ export class Masa {
     const istem = istemKur(this, is), y = this.yer(), diriler = [...y.kisiler, ...y.dusmanlar, ...this.kayit.oyuncular].map((q) => q.ad);
     const olu = is.dirilt ? [] : this.oluler(y).filter((o) => o.insan && o.id !== is.yeniOlu), eski = this.kayit.gunluk.filter((g) => g.tur === 'usta').slice(-3).map((g) => g.metin);
     const al = async (s) => { const c = jsonAyikla(await this.sor(u.id, u.model, s)); if (!c?.anlati) throw new Error('cevabı anlaşılmadı'); c.anlati = String(c.anlati); return c; };
-    const kusur = (c) => { if (c.karar === 'sinir') return ''; const h = hortlayan(c.anlati, olu, diriler); return h.length ? `Ölmüş biri yaşıyormuş gibi davranıyor: ${h[0]}` : tekrarMi(c.anlati, eski) ? 'Önceki anlatının neredeyse aynısı, sahne ilerlemiyor.' : is.oyuncu && !is.zar && !c.zar && c.karar !== 'saldiri' && askida(c.anlati) ? 'Eylem yarım kaldı. Ya sonucunu yaz ya zar iste ya da "saldiri" de.' : ''; };
+    const kusur = (c) => { if (c.karar === 'sinir') return ''; const h = hortlayan(c.anlati, olu, diriler); return h.length ? `Ölmüş biri yaşıyormuş gibi davranıyor: ${h[0]}` : bozuklar(c.anlati).length ? `Türkçe olmayan ya da bozuk sözcük var: ${bozuklar(c.anlati)[0]}` : tekrarMi(c.anlati, eski) ? 'Önceki anlatının neredeyse aynısı, sahne ilerlemiyor.' : is.oyuncu && !is.zar && !c.zar && c.karar !== 'saldiri' && askida(c.anlati) ? 'Eylem yarım kaldı. Ya sonucunu yaz ya zar iste ya da "saldiri" de.' : ''; };
     let c = await al(istem); const n = kusur(c);
     if (n) { try { c = await al(`${istem}\n\nİLK CEVABIN GERİ ÇEVRİLDİ: ${n}\nBunu düzeltip JSON'u baştan yaz.`); } catch { /* ilk cevap elde */ } }
     const h = c.karar === 'sinir' ? [] : hortlayan(c.anlati, olu, diriler);
     if (h.length) { c.anlati = cumleAt(c.anlati, h); if (!c.anlati) throw new Error('ölüyü konuşturdu'); }
+    const b = bozuklar(c.anlati); if (b.length) { c.anlati = cumleAt(c.anlati, b); if (!c.anlati) throw new Error('yabancı dilde yazdı'); }
     return c;
   }
   sinirCek() { const g = this.kayit.gunluk.findLast((q) => q.tur === 'oyuncu'); if (g) g.disi = true; this.yaz('sistem', SINIR, null, { disi: true }); }
@@ -236,7 +237,7 @@ export class Masa {
     const k = this.kayit, y = this.yer(), hedef = this.oyuncu(o.kim) ?? (o.kim ? null : kendi), kisi = y.kisiler.find((x) => x.id === o.kisi);
     switch (o.tur) {
       case 'tavir': if (kisi) { kisi.tavir = kis(kisi.tavir + kis(o.miktar, -40, 40), -100, 100); const n = temiz(o.neden, 90); if (n) { kisi.hafiza.push(n); kisi.hafiza = kisi.hafiza.slice(-10); } } break;
-      case 'kisi_ekle': if (rol(o.rol) && y.kisiler.length < 8 && !this.oluMu(temiz(o.ad, 28))) y.kisiler.push(kisiUret(kimlik(4), o.rol, { ...(temiz(o.ad, 28) && { ad: temiz(o.ad, 28) }), tavir: kis(o.tavir, -60, 60) })); break;
+      case 'kisi_ekle': if (rol(o.rol) && y.kisiler.length < 8 && !this.oluMu(temiz(o.ad, 28))) y.kisiler.push(kisiUret(kimlik(4), o.rol, { ...(temiz(o.ad, 28) && !bozukMu(o.ad) && { ad: temiz(o.ad, 28) }), tavir: kis(o.tavir, -60, 60) })); break;
       case 'dirilt': { if (!this.diriltme) break; const l = this.oluler(y), q = l.find((x) => x.id === o.kisi && x.kisi); if (!q) break; y.oluler = l.filter((x) => x !== q); y.notlar = y.notlar.filter((n) => n !== `${q.ad} burada öldü.`); q.kisi.hafiza.push(`Öldüm, ${kendi?.ad ?? 'biri'} beni geri getirdi`); y.kisiler.push(q.kisi); this.yaz('sistem', `${q.ad} yeniden nefes alıyor.`); break; }
       case 'kisi_cikar': if (kisi) y.kisiler = y.kisiler.filter((x) => x !== kisi); break;
       case 'dusman_ekle': { const q = yaratik(o.yaratik); if (!q) break; const r = tohumlu(kimlik(4)); for (let i = kis(o.sayi ?? 1, 1, 4); i > 0 && y.dusmanlar.length < 5; i--) { const n = dusmanUret(r, q); y.dusmanlar.push(n); if (k.savas) k.savas.sira.push({ tip: 'd', id: n.id, ini: 0 }); } break; }

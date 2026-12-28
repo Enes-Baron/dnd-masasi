@@ -125,3 +125,13 @@ test('işkence zara bağlanır, bedeli her durumda ödenir', async () => {
     await m.zar(id); assert.equal(m.kayit.bekleyen, null); assert.ok(x.tavir < once[0] && t.tavir < once[1]); assert.ok(x.hafiza.some((h) => /işkence etti/.test(h))); assert.ok(m.kayit.haberler.some((h) => /işkence etti/.test(h.metin)));
   }
 });
+test('kalabalıkta "en yakındaki" yeter, isim sorulmaz', async () => {
+  const { niyetOku, hedefBul } = await import('../oyun/niyet.mjs'), y = { dusmanlar: [], oluler: [], rolAd: () => '', kisiler: [{ id: 'a', ad: 'Mirna Kara' }, { id: 'b', ad: 'Oğuz' }] };
+  for (const s of ['Kılıcımı çekip en yakındakine saldırıyorum', 'Dövüş istiyorum, karşıma çıkana saldırıyorum', 'birine vururum', 'herkese saldırırım']) assert.equal(hedefBul(niyetOku(s).t, y).hedef?.id, 'a', s);
+  assert.equal(hedefBul(niyetOku('en yakındaki Oğuz’a vururum').t, y).hedef.id, 'b'); assert.equal(hedefBul(niyetOku('vururum').t, y).hedef, undefined);
+});
+test('ustanın araya kaçırdığı yabancı harf ve bozuk ad oyuncuya gitmez', async () => {
+  const { bozukMu } = await import('../oyun/niyet.mjs'); assert.ok(bozukMu('Kan35i geldi') && bozukMu('그는 güldü')); assert.ok(!bozukMu('Işıl âlim, 12 altın verdi: “Şöyle…”'));
+  const s = sahte(); s.cevap = () => ({ anlati: 'Hancı güldü. 그는 kapıyı açtı.', olaylar: [] }); await s.m.eylem(s.id, 'etrafa bakarım');
+  assert.equal(s.istem.length, 2); assert.equal(s.m.kayit.gunluk.findLast((g) => g.tur === 'usta').metin, 'Hancı güldü.');
+});

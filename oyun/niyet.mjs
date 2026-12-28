@@ -63,7 +63,8 @@ export function hedefBul(t, { dusmanlar, kisiler, oluler, rolAd, secili, savas }
   const sec = [...dusmanlar, ...kisiler].find((x) => x.id === secili);
   if (sec) return { hedef: sec };
   if (savas || dusmanlar.length) return { hedef: dusmanlar[0] };
-  return kisiler.length === 1 ? { hedef: kisiler[0] } : {};
+  if (kisiler.length === 1 || /(en yakin|karsima cik|onume (gelen|cikan)|herhangi|rastgele|ilk (gor|gelen|cikan)|(birin|birile)(e|r)|(herkes|hepsi).*saldir)/.test(t.join(' '))) return kisiler[0] ? { hedef: kisiler[0] } : {};
+  return {};
 }
 
 // Masada oynanmayan tek şey: cinsel şiddet ve ceset istismarı
@@ -83,6 +84,11 @@ export function hortlayan(anlati, oluler, diriler) {
   return cumleler(anlati).filter((c) => { const disi = c.replace(/["“][^"”]*["”]/g, ' '); return ad.some((a) => new RegExp(`(^|[^\\p{L}])${a.replace(/[^\p{L}]/gu, '')}(?![\\p{L}'’])`, 'u').test(disi)) && !sozcukler(c).some((w) => YATAR.test(w)); });
 }
 export const cumleAt = (anlati, atilan) => cumleler(anlati).filter((c) => !atilan.includes(c)).join(' ').trim();
+
+// Modelin araya kaçırdığı yabancı harf ("그는") ve bozuk sözcük ("Kan35i")
+const BOZUK = /(?!\p{Script=Latin})\p{L}|\p{L}\d+\p{L}/u;
+export const bozukMu = (s) => BOZUK.test(String(s ?? ''));
+export const bozuklar = (anlati) => cumleler(anlati).filter(bozukMu);
 
 export function tekrarMi(anlati, eskiler) {
   const k = (s) => new Set(sozcukler(s).filter((w) => w.length > 3)), a = k(anlati); if (a.size < 6) return false;
