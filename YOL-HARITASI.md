@@ -4,6 +4,34 @@
 
 Ayrıntı ve kaynaklar: `rapor/oynanis.html` (9 konu, 42 kaynak). Kodun yeri: `Kod-Haritasi.md`. Raporla bu dosya çelişirse bu dosya geçerli.
 
+## Son hâl
+
+28 Aralık 2026'da Enes'e soruldu, cevapları bunlar. İş verilen her işçiye bu bölüm de okutulur; her adım buraya varmak için yapılır.
+
+| Konu | Enes'in cevabı |
+|---|---|
+| Ertesi gün anlatılan | Saçma sapan anlar, dünyanın tepkisi, zor kazanılan dövüş, karakterin yolu: dördü de |
+| Hava | Dünya kendini ciddiye alır, komiklik oyunculardan ve zardan çıkar; üstüne macera havası: merak, tuhaf yer ve insanlar, arada sertleşir |
+| Vakit | Konuşma, keşif, dövüş dengeli; oyun bir tarafa itmez |
+| Harekete geçiren | Söylenti ve merak |
+| Söylenti | Başka şehirde duyulan şeye gidince gerçekten orada olduğu görülür |
+| Yer hazırlığı | Kasabaya ya da bölgeye girmeden önce usta içini kurar: kim kimdir, sırlar, dertler ve söylentiler, dükkân ve eşya. 1-2 dakika beklemek sorun değil. Kasabada tek demirci mi var, önceden belli olur |
+| Öldürmenin bedeli | Kişiye göre değişir: kimsesizi arayan olmaz, lordun oğlu başınızı yakar. Gören olup olmadığı da sayılır |
+| Halk | Kendi işi olur, oyuncuyu hatırlar, kendiliğinden laf atar, yalan söyler |
+| Anlatım | Kısa ve vurucu, iki üç cümle. Diyalog olunca halk karşılıklı konuşur |
+| Ekran | Gerçek masa hissi. Ustanın o an söylediği ekranın üstünde yazar |
+| Masada olanlar | Zar elle atılır, karakter kâğıdı önünde durur, usta karşıda oturur |
+| Dünyanın görünüşü | Canlanan maket: maket gibi başlar, olay olunca ateş, yağmur ve figürler canlanır |
+| 1 gelince | Ağır çekim, zar çatlar, masa kararır, şanssızlığı gösteren efekt |
+| 20 gelince | Altın patlama, ağır çekim darbe, şansı gösteren efekt |
+| Şimdi rahatsız eden | Dünya boş ve yapay, usta sıkıcı anlatıyor, görüntü: figürler, mekânlar, ışık ve hava, yazı ve düğmeler |
+
+Baron'un çıkardığı, Enes'e ait olmayan ayrıntılar:
+
+- Söylentinin gerçek çıkmasıyla halkın yalan söylemesi şöyle bağdaşır: söylentinin arkasında hep gerçek bir olay durur, anlatan kişi onu çarpıtabilir ya da saklayabilir.
+- Söylenti duyulduğu an hedef yerin kaydına yazılır, usta orayı kurarken bu kayda uymak zorundadır.
+- Yer hazırlığı bir kez yapılır ve kayda geçer. Usta sonradan yeni demirci uyduramaz, ölen dükkâncının yeri boş kalır.
+
 ## Adımlar
 
 - [x] 1. Tur çekirdeği: iki kutu, sıra çubuğu, zar, 1 ve 20, pusu (`977510d`, 28 Aralık; yapay zekâ ustayla ve gerçek telefonda denenmedi)
