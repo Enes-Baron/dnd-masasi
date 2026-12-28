@@ -59,6 +59,11 @@ fieldset.uc { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gri
 .cubuk { margin-top: 9px; } .cubuk div { display: flex; justify-content: space-between; font-size: 15.5px; } .cubuk i { display: block; height: 7px; background: var(--cukur); border-radius: 4px; overflow: hidden; } .cubuk i b { display: block; height: 100%; }
 .nit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .nit div { background: var(--cukur); border-radius: 5px; padding: 5px 9px; } .nit b { font: 700 20px Alegreya, serif; } .nit small { display: block; font-size: 14px; } .nit em { font-style: normal; color: var(--soluk); margin-left: 5px; }
 ul.duz { margin: 0; padding: 0; list-style: none; } ul.duz li { padding: 2px 0; }
+/* Dükkân rafı ve söylenti listesi: çizgiyle ayrılan düz satırlar */
+.dukkan h3, .dukkan p { overflow-wrap: anywhere; } #kart h2, #kart h2 + p { overflow-wrap: anywhere; } .kapali { color: var(--soluk); }
+:is(.dukkan, .soylentiler) li { padding: 0; border-bottom: 1px solid var(--cizgi); } :is(.dukkan, .soylentiler) li button { width: 100%; min-height: 48px; background: none; border: 0; border-radius: 0; overflow-wrap: anywhere; }
+.dukkan li button { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; padding: 5px 2px; } .dukkan li button b { font-weight: 400; color: var(--pirinc); white-space: nowrap; } .dukkan li button small { grid-column: 1 / -1; line-height: 1.15; }
+.soylentiler { list-style: none; margin: 0; padding: 0; width: min(520px, calc(100vw - 76px)); } .soylentiler li button { display: block; padding: 9px 4px; } .soylentiler span, .soylentiler small { display: block; } .soylentiler button.bitti { opacity: .55; }
 
 dialog { background: var(--panel); color: var(--yazi); border: 1px solid var(--cizgi); border-radius: 8px; padding: 22px 24px; max-width: min(880px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; } dialog::backdrop { background: #0d0908b0; } dialog .bas { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 14px; }
 dialog.genis { width: min(1320px, calc(100vw - 24px)); max-width: none; padding: 16px 18px; }
@@ -79,7 +84,7 @@ dialog.genis { width: min(1320px, calc(100vw - 24px)); max-width: none; padding:
 
 @media (max-width: 900px) {
   body { grid-template-columns: 1fr; grid-template-rows: 58dvh minmax(0, 1fr); } body.acilista { grid-template-rows: 1fr; } #gunluk { border-left: 0; border-top: 1px solid var(--cizgi); } #satirlar { padding: 12px 14px; }
-  #ust { left: 12px; top: 56px; max-width: 80%; } #ust h1 { font-size: 21px; } #ust p { font-size: 14px; } #dugmeler { right: 8px; top: 8px; gap: 4px; } #dugmeler button { padding: 5px 8px; font-size: 15px; min-height: 40px; }
+  #ust { left: 12px; top: calc(var(--dugme-boyu, 40px) + 14px); max-width: 80%; } #ust h1 { font-size: 21px; } #ust p { font-size: 14px; } #dugmeler { left: 8px; right: 8px; top: 8px; gap: 4px; } #dugmeler button { padding: 5px 8px; font-size: 15px; min-height: 44px; }
   body:not(.acilista) { grid-template-rows: 72dvh minmax(0, 1fr); } #orta { display: flex; flex-direction: column; } #sahne { position: relative; inset: auto; flex: 1 1 0; min-height: 0; }
   #eylem { position: relative; left: auto; bottom: auto; transform: none; flex: none; width: 100%; max-height: 62%; overflow-y: auto; gap: 5px; padding: 5px 6px 6px; background: var(--zemin); } .ustk { gap: 5px; }
   #yaz { grid-template-columns: minmax(0, 1fr) 64px; grid-template-areas: "bir degis" "iki gonder"; gap: 5px; padding: 5px; } #yaz .alan > span { width: 40px; }

@@ -10,3 +10,9 @@
 .davet details { margin-top: 14px; }
 .davet summary { cursor: pointer; color: var(--soluk); }
 .davet details .satir { margin-top: 8px; }
+.bayraklar span.duyulan { justify-content: center; align-items: center; min-width: 26px; height: 22px; padding: 0 4px; background: #f3e6cc; color: #22170d; border: 2px solid #22170d; border-radius: 7px; }
+.bayraklar span.duyulan::before { content: ''; position: absolute; right: 3px; bottom: -8px; width: 0; height: 0; background: none; filter: none; border-top: 7px solid #22170d; border-left: 7px solid transparent; }
+.bayraklar span.duyulan b { background: none; color: inherit; font-weight: 700; font-size: 17px; line-height: 1; margin: 0 0 7px; padding: 0; }
+.yerbilgi { max-height: calc(100% - 24px); overflow-y: auto; }
+.yerbilgi .duyulansoz { overflow-wrap: anywhere; font-style: italic; }
+@media (max-width: 900px) { .yerbilgi { max-height: 44%; } .yerbilgi button, .yerbilgi input { min-height: 44px; } }
