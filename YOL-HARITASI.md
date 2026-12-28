@@ -6,7 +6,7 @@ Ayrıntı ve kaynaklar: `rapor/oynanis.html` (9 konu, 42 kaynak). Kodun yeri: `K
 
 ## Adımlar
 
-- [ ] 1. Tur çekirdeği: iki kutu, sıra çubuğu, zar, 1 ve 20, pusu
+- [x] 1. Tur çekirdeği: iki kutu, sıra çubuğu, zar, 1 ve 20, pusu (`977510d`, 28 Aralık; yapay zekâ ustayla ve gerçek telefonda denenmedi)
 - [ ] 2. Rastgele başlangıç ve dünya
 - [ ] 3. Uzmanlıklar
 - [ ] 4. Kareli envanter ve eşya nitelikleri
