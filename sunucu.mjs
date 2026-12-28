@@ -52,10 +52,17 @@ function yerelMi(req) {
 }
 const kokenTamam = (req) => { try { return new URL(req.headers.origin).host === req.headers.host; } catch { return false; } };
 const esit = (a, b) => typeof a === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+// En iyi adres başta: DAVET_ADRESI, Tailscale (100.64/10), ev ağı, ötekiler, en sonda sanal adaptörler.
 const davetler = () => {
-  const l = process.env.DAVET_ADRESI ? [process.env.DAVET_ADRESI.replace(/\/+$/, '')] : [];
-  if (AG) for (const [ad, d] of Object.entries(networkInterfaces())) for (const n of d) if (n.family === 'IPv4' && !n.internal && !n.address.startsWith('169.254') && !/vEthernet|WSL|VirtualBox|VMware/i.test(ad)) l.push(`http://${n.address}:${PORT}`);
-  return l;
+  const l = [];
+  if (AG) for (const [ad, d] of Object.entries(networkInterfaces())) for (const n of d) {
+    if (n.family !== 'IPv4' || n.internal || n.address.startsWith('169.254')) continue;
+    const [a, b] = n.address.split('.').map(Number), sanal = /vEthernet|WSL|VirtualBox|VMware|Docker|Hyper-V/i.test(ad) || n.address.startsWith('192.168.56.');
+    const sira = sanal ? 4 : a === 100 && b >= 64 && b < 128 ? 1 : a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b < 32) ? 2 : 3;
+    l.push([sira, `http://${n.address}:${PORT}`]);
+  }
+  const sirali = l.sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  return process.env.DAVET_ADRESI ? [process.env.DAVET_ADRESI.replace(/\/+$/, ''), ...sirali] : sirali;
 };
 async function govde(req) { let s = ''; for await (const p of req) { s += p; if (s.length > 4000) throw new Error('uzun'); } return s ? JSON.parse(s) : {}; }
 

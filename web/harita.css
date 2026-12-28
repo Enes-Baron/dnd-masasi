@@ -1,0 +1,12 @@
+/* Harita bayrakları, not kutusu ve davet penceresi */
+.harita .bayraklar { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.bayraklar span { position: absolute; left: 0; top: 0; display: flex; align-items: flex-end; gap: 2px; white-space: nowrap; }
+.bayraklar span::before { content: ''; width: 13px; height: 22px; background: linear-gradient(var(--kirmizi), var(--kirmizi)) 2px 0 / 11px 9px no-repeat, linear-gradient(#f3e6cc, #f3e6cc) 0 0 / 2px 100% no-repeat; filter: drop-shadow(0 1px 2px #000); }
+.bayraklar b { font-weight: 400; font-size: 14px; line-height: 1.3; padding: 0 5px; margin-bottom: 9px; background: #171110e6; color: var(--yazi); border-radius: 3px; }
+.yerbilgi form.not { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.yerbilgi form.not input { flex: 1 1 100%; min-width: 0; }
+.davet input.buyuk { width: 100%; font-size: 20px; margin-bottom: 8px; }
+.davet button.ana { width: 100%; }
+.davet details { margin-top: 14px; }
+.davet summary { cursor: pointer; color: var(--soluk); }
+.davet details .satir { margin-top: 8px; }
