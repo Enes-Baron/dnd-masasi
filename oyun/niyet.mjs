@@ -23,6 +23,11 @@ const RISK = [
   [/^(kandir|blof|aldat|yalan)/, 'kar', 13, 'İnandırabilecek mi'], [/^(tehdit|korkut|gozdag)/, 'kar', 13, 'Gözünü korkutabilecek mi'],
   [/^(celme|bogus|gures|itele|cullan)/, 'guc', 13, 'Karşısındakine gücü yetecek mi'], [/^(tirman|tirmas)/, 'cev', 12, 'Tutunabilecek mi'],
 ];
+// Parasız mal almaya çalışmak: satın alma sayılmaz (katlanmış metinde aranır)
+export const HIRSIZLIK = /\b(cal(ar|iyor|ip|acag|mak|ayim|alim|di|arim)(?!s)\w*|asir(ir|iyor|ip|acag|mak|ayim|irim)\w*|yurut(ur|uy|up)\w*|arakl\w*|gizlice|sezdirmeden|caktirmadan|odemeden|cebine atar\w*|cebime atar\w*)\b|\b(para(sini|yi)? (vermeden|odemeden)|para vermeden|bedava(dan)? al\w*)\b/;
+// Parasını vermeden almak ve elden aşırmak (zar ve yapay zekâsız usta bunu hırsızlık sayar)
+export const PARASIZ = /\b(para(sini|yi)? (vermeden|odemeden)|odemeden|bedava(ya|dan)? al\w*|ceb(ine|ime) atar\w*)\b/;
+export const APARMA = /\b(asir(ir|iyor|ip|acag|ayim|irim)\w*|arakl\w*|(gizlice|sezdirmeden|caktirmadan) (\S+ )*al(ir|irim|iyorum|ayim))\b/;
 const CALGI = /^(kapi|zil|can(i|a)$|sarki|turku|ezgi|melodi|muzik|saz|lavta|ud(u)?$|davul|flut|kaval|islik)/;
 // İşkence: her zaman zarlı, sonucunu ve bedelini masa işler
 export function iskenceMi(metin) {

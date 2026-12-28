@@ -248,7 +248,7 @@ const MESLEK = { terzi: 'Terzi', sarac: 'Saraç', marangoz: 'Marangoz', nalbant:
 const meslek = (q) => (q.is ? bul(ROLLER, q.is)?.ad ?? MESLEK[q.is] ?? q.is : bul(ROLLER, q.rol)?.ad ?? '');
 // Kişi adına ayrılma eki: Topal'dan, Demirci'den, Kurt'tan
 function kisiden(ad) {
-  const s = kucuk(ad).replace(/[^\p{L}]+$/u, ''), unlu = [...s].filter((c) => 'aıoueiöü'.includes(c)).at(-1) ?? 'a';
+  const s = kucuk(ad).replace(/[^\p{L}]+$/u, ''), unlu = /(^|\s)(zülal|cemal|kemal|hilal|ikbal|celal|bilal|meral|nihal)$/u.test(s) ? 'e' : [...s].filter((c) => 'aıoueiöü'.includes(c)).at(-1) ?? 'a';
   return `${ad}'${'fstkçşhp'.includes(s.at(-1)) ? 't' : 'd'}${'aıou'.includes(unlu) ? 'an' : 'en'}`;
 }
 // Cümle yalnız eylem kutusuna yazılır, göndermek oyuncuya kalır. Belirtisiz nesne: her mal adı eksiz doğru okunur.

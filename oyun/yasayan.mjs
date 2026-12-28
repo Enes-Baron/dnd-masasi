@@ -72,7 +72,7 @@ export function ekranEki(masa, d) {
   d.yer.kisiler = d.yer.kisiler.map((q) => { const x = yer.kisiler.find((n) => n.id === q.id); return { ...q, is: x.is ?? x.rol }; });
   d.yer.dusmanlar = d.yer.dusmanlar.map(({ kisi, ...n }) => n);
   d.yer.nufus = nufus.length;
-  d.yer.dukkanlar = (yer.dukkanlar ?? []).map((dk) => ({ id: dk.id, ad: dk.ad, sahipAd: (nufus.find((q) => q.id === dk.sahip) ?? olu.find((o) => o.id === dk.sahip))?.ad ?? dk.sahipAd ?? '', acik: yer.kisiler.some((q) => q.id === dk.sahip), mal: dk.mal.map((m) => ({ ...m })) }));
+  d.yer.dukkanlar = (yer.dukkanlar ?? []).map((dk) => ({ id: dk.id, ad: dk.ad, sahipAd: (nufus.find((q) => q.id === dk.sahip) ?? olu.find((o) => o.id === dk.sahip))?.ad ?? dk.sahipAd ?? '', acik: yer.kisiler.some((q) => q.id === dk.sahip), mal: dk.mal.map((m) => ({ ...m, fiyat: fiyatBul(k, m) })) }));
   d.hava = havaBak(k, yer);
   d.soylentiler = (k.soylentiler ?? []).map((s) => ({ id: s.id, metin: s.metin, hedefAd: masa.ozet(s.hedef).ad, hedef: s.hedef, gun: s.gun, durum: s.durum }));
   return d;
@@ -92,6 +92,9 @@ function soylentiEkle(masa, o) {
   masa.yaz('sistem', `Bir söylenti duydunuz: ${metin}`);
 }
 
+// Ustanın gördüğü, oyunun kestiği ve ekranda yazan fiyat hep buradan çıkar; kayıttaki temel fiyat değişmez.
+export const fiyatBul = (kayit, mal) => Math.round(mal.fiyat * (kayit.fiyat ?? 100) / 100);
+
 // Fiyatı liste belirler; bir şart tutmazsa yalnız sebebi yazılır, hiçbir şey değişmez.
 function satinAl(masa, o, kendi) {
   const y = masa.yer(), p = masa.oyuncu(o.kim) ?? (o.kim ? null : kendi); if (!p) return;
@@ -101,10 +104,11 @@ function satinAl(masa, o, kendi) {
   const mal = dk.mal.find((x) => kucuk(x.ad) === kucuk(o.mal)); if (!mal) return olmadi(`${dk.ad} bunu satmıyor`);
   const anahtar = `${p.id}|${dk.id}|${mal.ad}`; if (masa.alinan.has(anahtar)) return;
   if (!(mal.adet > 0)) return olmadi(`${mal.ad} kalmamış`);
-  if (p.altin < mal.fiyat) return olmadi(`${mal.ad} ${mal.fiyat} altın, parası yetmiyor`);
+  const fiyat = fiyatBul(masa.kayit, mal);
+  if (p.altin < fiyat) return olmadi(`${mal.ad} ${fiyat} altın, parası yetmiyor`);
   if (p.esya.length >= 24) return olmadi('çantası dolu');
-  p.altin -= mal.fiyat; mal.adet--; p.esya.push(mal.ad); masa.alinan.add(anahtar);
-  masa.yaz('sistem', `${p.ad} ${mal.fiyat} altına aldı: ${mal.ad}.`);
+  p.altin -= fiyat; mal.adet--; p.esya.push(mal.ad); masa.alinan.add(anahtar);
+  masa.yaz('sistem', `${p.ad} ${fiyat} altına aldı: ${mal.ad}.`);
 }
 
 export function yasayanOlay(masa, o, kendi) {
@@ -120,6 +124,8 @@ export function yasayanOlay(masa, o, kendi) {
 }
 
 // ---- dertler gün geçtikçe ----
+// İçindeki biri öldü ya da gittiyse dert artık yürümez.
+export function dertKapat(yer, id, haric) { for (const d of yer.dertler ?? []) if (d !== haric && d.kim.includes(id)) d.bitti = true; }
 function ayril(masa, yer, id, oldu) {
   const q = [...yer.kisiler, ...(yer.uzakta ?? [])].find((x) => x.id === id); if (!q) return;
   for (const dk of yer.dukkanlar ?? []) if (dk.sahip === id) dk.sahipAd = q.ad;
@@ -139,8 +145,8 @@ export function dertGunu(masa) {
       // yanındaki biri gözünün önünde kendiliğinden ölmez ya da gitmez: aşama ertesi güne kalır
       if (burada && dert.sonGun != null && yer.kisiler.some((q) => kimler.includes(q.id))) continue;
       const metin = K.dertAdimi(dert, k.gun); if (!metin) continue;
-      if (son?.olen) ayril(masa, yer, son.olen, true);
-      if (son?.giden) for (const kim of [son.giden, son.ile]) ayril(masa, yer, kim, false);
+      if (son?.olen) { ayril(masa, yer, son.olen, true); dertKapat(yer, son.olen, dert); }
+      if (son?.giden) for (const kim of [son.giden, son.ile]) { ayril(masa, yer, kim, false); dertKapat(yer, kim, dert); }
       yer.olanlar = [...(yer.olanlar ?? []), { gun: k.gun, metin }].slice(-5);
     }
   }
@@ -149,6 +155,7 @@ export function dertGunu(masa) {
 // Oyuncu bir kasabalıyı öldürdü: yakınları kin tutar, düşmanı memnun olur. İşlenenler tanık cezasını ayrıca almaz.
 export function olumKini(yer, olu, olduren) {
   const islenen = new Set();
+  dertKapat(yer, olu.id);
   for (const q of halk(yer)) {
     const bag = q.bag?.find((b) => b.kim === olu.id), akraba = AKRABA.includes(bag?.tur);
     if (q.id === olu.id || (!akraba && bag?.tur !== 'düşman')) continue;

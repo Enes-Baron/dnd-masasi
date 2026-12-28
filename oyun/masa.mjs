@@ -10,11 +10,12 @@ import { haberAni, olumAni, ustaAni } from './hafiza.mjs';
 import { d, zarAt, ustalik, karakterKur, seviyeKontrol, esik } from './kurallar.mjs';
 import { istemKur, kuralliUsta, tavirSoz, saatSoz } from './usta.mjs';
 import { sor, jsonAyikla } from './yz.mjs';
+import { alisverisArtigi } from './bilgi.mjs';
 import { ekle } from './dil.mjs';
 import { bolgeler, komsuMu } from '../web/ortak/bolge.mjs';
 import { isBelirle, gizliZorluk, etki, dusmanFelaketi } from './tur.mjs';
 import { uzakMi, ilkBolge, yerEtkisi, zarDokumu, sonucOku, tuttuMu, bolgeOku } from './alan.mjs';
-import { bozuklar, bozukMu, niyetOku, hedefBul, sinirAsar, SINIR, hortlayan, cumleAt, tekrarMi, askida, katla, riskOku, iskenceMi, sozcukler } from './niyet.mjs';
+import { bozuklar, bozukMu, niyetOku, hedefBul, sinirAsar, SINIR, hortlayan, cumleAt, tekrarMi, askida, katla, riskOku, iskenceMi, sozcukler, PARASIZ } from './niyet.mjs';
 
 const kimlik = (n = 6) => randomBytes(n).toString('hex');
 const kis = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v || 0)));
@@ -406,8 +407,17 @@ export class Masa {
     }
     return this.isZari(p, h, hb);
   }
+  // Zar kararı: parasıyla mal almak beceri işi değildir, parasız almak hırsızlıktır (yalnız yaşayan dünya).
+  isNe(h, muhatap) {
+    if (!yasarMi(this.kayit)) return isBelirle(h, muhatap);
+    if (h.eylem && PARASIZ.test(katla(h.eylem)) && !riskOku(h.eylem)) return { yuz: 20, is: 'gizli', beceri: 'cev', zorluk: 14, neden: 'Eli yakalanmadan iş görecek mi', kaynak: 'eylem' };
+    const eylem = alisverisArtigi(this, h.eylem), soz = alisverisArtigi(this, h.soz);
+    if (eylem == null && soz == null) return isBelirle(h, muhatap);
+    const i = isBelirle({ eylem: eylem ?? h.eylem, soz: soz ?? h.soz }, muhatap);
+    return i.is === 'genel' ? isBelirle({ soz: soz ?? h.soz }, muhatap) : i;       // "kaça, bir tane ver" gibi laflar beceri istemez
+  }
   isZari(p, h, hb) {
-    const y = this.yer(), i = isBelirle(h, y.kisiler.length + y.dusmanlar.length > 0), metin = i.kaynak === 'soz' ? h.soz : h.eylem, x = hb.hedef ?? this.hedefi(h.soz, h.hedef).hedef;
+    const y = this.yer(), i = this.isNe(h, y.kisiler.length + y.dusmanlar.length > 0), metin = i.kaynak === 'soz' ? h.soz : h.eylem, x = hb.hedef ?? this.hedefi(h.soz, h.hedef).hedef;
     if (i.yuz === 10) { if (h.eylem) h.zar = { ...i, kim: p.id, eylem: h.eylem, ekler: [], ek: 0 }; return null; }
     if (i.is === 'pusu' || /^(gizl|saklan|sessiz|siz)/.test(sozcukler(h.eylem).find((w) => /^(gizl|saklan|sessiz|siz)/.test(w)) ?? '')) Object.assign(i, gizliZorluk(this, p));
     if (i.is === 'soz' && x?.huy) { const t = this.tavirOf(x), kork = /korkut/.test(i.neden) && x.huy === 'korkak'; i.zorluk += (t < -10 && !/korkut/.test(i.neden) ? 4 : t > 25 ? -2 : 0) - (kork ? 4 : 0); }
