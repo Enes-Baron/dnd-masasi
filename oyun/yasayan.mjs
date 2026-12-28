@@ -50,6 +50,12 @@ export function halkaKat(yer, kisi) {
   while (yer.kisiler.length > GOZ_SINIRI) yer.uzakta.push(yer.kisiler.shift());
 }
 export function geriCek(yer, kisi) { yer.uzakta ??= []; yer.kisiler = yer.kisiler.filter((q) => q !== kisi); yer.uzakta.push(kisi); }
+// Uzaktaki kişiyi id, tam ad ya da (göz önünde adaşı yoksa) ilk adıyla bulur.
+export function uzaktaBul(yer, ad) {
+  const a = katla(ad); if (!a) return null;
+  const ilk = (q) => katla(q.ad).split(' ')[0] === a;
+  return yer.uzakta?.find((q) => q.id === ad || katla(q.ad) === a) ?? (yer.kisiler.some(ilk) ? null : yer.uzakta?.find(ilk) ?? null);
+}
 // Ortalıktan çekilen düşmanların kasabalı olanları halka döner.
 export function halkaDon(yer, dusmanlar) { yer.uzakta ??= []; for (const n of dusmanlar) if (n.kisi && n.can > 0) yer.uzakta.push(n.kisi); }
 
@@ -79,13 +85,13 @@ export function ekranEki(masa, d) {
 }
 
 // ---- ustanın olayları: söylenti, sır, dert, alışveriş ----
-function soylentiEkle(masa, o) {
+export function soylentiEkle(masa, o, belirsiz = false) {
   const k = masa.kayit, y = masa.yer(), liste = (k.soylentiler ??= []);
   const metin = temiz(o.metin, 200), gercek = temiz(o.gercek, 300), hedef = String(o.hedef ?? '');
   if (!metin || !gercek || bozukMu(metin) || bozukMu(gercek) || !/^-?\d{1,4},-?\d{1,4}$/.test(hedef)) return;
   if (!k.bilinen[hedef] && uzaklik(masa.ozet(hedef), y) > 3) return;
   if (liste.some((s) => katla(s.metin) === katla(metin)) || liste.filter((s) => s.durum !== 'bitti').length >= ACIK_SOYLENTI || liste.filter((s) => s.gun === k.gun).length >= GUNLUK_SOYLENTI) return;
-  const s = { id: `s${randomBytes(4).toString('hex')}`, metin, gercek, hedef, anlatan: temiz(o.anlatan, 28), gun: k.gun, durum: 'duyuldu', kim: [] };
+  const s = { id: `s${randomBytes(4).toString('hex')}`, metin, gercek, hedef, anlatan: temiz(o.anlatan, 28), gun: k.gun, durum: 'duyuldu', kim: [], ...(belirsiz && { belirsiz }) };   // belirsiz: "gercek" yalnız ustaya not, halk onu anlatmaz
   liste.push(s); k.bilinen[hedef] ??= 1;
   const kurulu = k.yerler[hedef];
   if (kurulu) { K.soylentiBagla(kurulu, s); s.durum = 'yerlesti'; s.kim = halk(kurulu).filter((q) => q.bilir?.some((b) => b.soylenti === s.id && b.rolu !== 'duymus')).map((q) => q.id); }

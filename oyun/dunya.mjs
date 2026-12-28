@@ -74,11 +74,12 @@ export function yerUret(tohum, x, y, surum = 2) {
   return { id: yerId(x, y), x, y, biyom: tur === 'magara' ? 'magara' : tur === 'harabe' ? 'harabe' : biyom, zemin: biyom, bolge: b.ad, tur, ad, tehdit: Math.max(1, Math.min(9, Math.round(uzak / 3.6 + r.ara(-.6, 1.2)))) };
 }
 
+const yuvarla = (v) => +v.toFixed(2) || 0;   // "-0.00" -0 verir, JSON onu 0 yapar
 // Sahnedeki eşyalar: önde oyuncular, karşıda rakip, ortası boş; mekân iki yanda ve arkada.
 export function yerlesim(tohum, yer) {
   const r = tohumlu(`${tohum}|s|${yer.id}|${yer.tur}`), t = YER_TURLERI[yer.tur], b = BIYOMLAR[yer.biyom], d = [];
   const bos = (x, z, c) => d.every((n) => Math.hypot(n.x - x, n.z - z) > c + n.c);
-  const koy = (model, x, z, c, don, olcek = 1) => { d.push({ id: 'n' + d.length, model, x: +x.toFixed(2), z: +z.toFixed(2), don: +don.toFixed(2), olcek: +olcek.toFixed(2), tohum: r.tam(1, 1e6), c }); };
+  const koy = (model, x, z, c, don, olcek = 1) => { d.push({ id: 'n' + d.length, model, x: yuvarla(x), z: yuvarla(z), don: yuvarla(don), olcek: yuvarla(olcek), tohum: r.tam(1, 1e6), c }); };
   const buyuk = new Set(['kale', 'han', 'tapinak', 'kubbe', 'kule', 'buyukev', 'magaraagzi', 'madenagzi', 'otag', 'harabekemer', 'iskele']);
   const arka = [[0, -5.1], [-4, -4.4], [4, -4.4], [-7, -2.3], [7, -2.3], [-7.6, .6], [7.6, .6]];
   let yapilar = [...t.yapi];

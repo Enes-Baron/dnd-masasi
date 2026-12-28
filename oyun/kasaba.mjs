@@ -243,6 +243,9 @@ const adsizRoller = (soylenti, yerAdi = '') => {
   return [...new Set((String(soylenti.gercek ?? '').match(/\p{L}+/gu) ?? []).map(rolBul).filter((x) => x && !adli.has(x)))];
 };
 
+// "belirsiz" söylentinin "gercek"i ustaya nottur: kişi kurmaz, kimsenin ağzına geçmez
+const asliBelli = (s) => (s.belirsiz ? { ...s, gercek: '' } : s);
+
 // ilgili, tanık ve işin arkasındaki kişiye söylentiyi yazar; başkalarına kulaktan dolma hâli gider
 function soylentiYaz(r, kisiler, soylenti, secilen) {
   const [ilgili, tanik, arkasinda] = secilen;
@@ -265,6 +268,7 @@ function diz(sozde, asilda, yeni) {
 }
 
 export function soylentiBagla(yerKaydi, soylenti, r = tohumlu(`${soylenti.id}|bagla`)) {
+  soylenti = asliBelli(soylenti);
   const hepsi = [...(yerKaydi.kisiler ?? []), ...(yerKaydi.uzakta ?? [])];
   if (!hepsi.length) return [];
   for (const k of hepsi) k.bilir ??= [];
@@ -331,7 +335,7 @@ export function kasabaKur(tohum, yer, { soylentiler = [], son = [] } = {}) {
   const { kisiler } = durum;
 
   // 1) söylentinin kişileri
-  const soylenen = soylentiler.map((s) => [s, soylentiYerlestir(durum, s)]);
+  const soylenen = soylentiler.map(asliBelli).map((s) => [s, soylentiYerlestir(durum, s)]);
   durum.nufus = Math.max(durum.nufus, kisiler.length);
   const yerVar = () => kisiler.length < durum.nufus;
   const rolVar = (x) => kisiler.some((k) => isi(k) === x);

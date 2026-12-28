@@ -6,7 +6,7 @@ import { ekle, buyukHarf } from './dil.mjs';
 import { sozcukler, katla, HIRSIZLIK } from './niyet.mjs';
 import { rutinde } from './kasaba.mjs';
 import { ADLAR, DUKKANLAR } from './parcalar.mjs';
-import { halk, yasarMi, fiyatBul } from './yasayan.mjs';
+import { halk, yasarMi, fiyatBul, soylentiEkle } from './yasayan.mjs';
 
 const SINIR = 2800;
 const IS_ADI = { terzi: 'terzi', sarac: 'saraç', marangoz: 'marangoz', nalbant: 'nalbant', kuyumcu: 'kuyumcu', mumcu: 'mumcu', kasap: 'kasap', muhtar: 'muhtar' };
@@ -25,6 +25,35 @@ export function yakinYerler(m, n = 5) {
     .map((k) => ({ id: k.id, ad: k.ad, tur: k.tur, uzaklik: Math.max(1, Math.round(uzaklik(y, k))) }));
 }
 
+// ---- oyuncu söylenti sorduysa: istemde hatırlat, usta olayı yine yazmazsa replikten kaydet ----
+const ACIK_AZ = 3;
+const acikSayisi = (k) => (k.soylentiler ?? []).filter((s) => s.durum !== 'bitti').length;
+export function soylentiSorar(is) {
+  if (is.tip === 'varis') return false;
+  return [is.eylem, is.soz, ...(is.hamleler ?? []).flatMap((h) => [h.eylem, h.soz])].some((x) => {
+    const t = katla(x);
+    if (/ne var ne yok|ne(ler)? duy(dun|uyor)|neler (oluyor|donuyor|konusuluyor|anlatiliyor)|(tuhaf|garip|acayip) (bir )?(sey|olay)(ler)?.*(duydu|oldu mu|var mi|oluyor mu)/.test(t)) return true;
+    return /soylenti|hikaye|dedikodu|rivayet|efsane/.test(t) && /sor|dinle|duy|ogren|merak|var mi|anlatsana|anlatir mi|anlatin|arastir|\?/.test(t);
+  });
+}
+export function soylentiIstegi(m, is) {
+  if (!yasarMi(m.kayit) || !soylentiSorar(is) || acikSayisi(m.kayit) >= ACIK_AZ) return '';
+  return `OYUNCU SÖYLENTİ SORUYOR: biri anlatsın ve bu cevapta bir "soylenti" olayı yaz. "hedef" şu id'lerden biri: ${yakinYerler(m, 3).map((n) => `${n.id} (${n.ad})`).join('; ')}`;
+}
+// Ad, Türkçe ekle de geçebilir: "Kulesi'nde", "Kulesinde"
+const adYeri = (metin, ad) => metin.search(new RegExp(`(?<![a-z0-9])${katla(ad).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:n?[dt][ae](?:n|ki)?|n?[ae]|y[aeiu]|n?[iu]n)?(?![a-z0-9])`));
+export function soylentiYakala(m, is, c, replikler) {
+  const k = m.kayit;
+  if (!yasarMi(k) || !soylentiSorar(is) || acikSayisi(k) >= ACIK_AZ || (Array.isArray(c.olaylar) ? c.olaylar : []).some((o) => o?.tur === 'soylenti')) return;
+  const yerler = m.komsular(), dolu = new Set((k.soylentiler ?? []).filter((s) => s.durum !== 'bitti').map((s) => s.hedef));
+  for (const { kisi, soz } of replikler) {
+    const metin = katla(soz), gecen = yerler.map((y) => [adYeri(metin, y.ad), y.id]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0]);
+    if (!gecen.length || gecen.some(([, id]) => dolu.has(id))) continue;       // söz zaten açık bir söylentinin yerini anıyor
+    soylentiEkle(m, { metin: soz, hedef: gecen[0][1], anlatan: kisi.id, gercek: 'Aslı henüz belirlenmedi; izini süren olursa somut bir asıl uydur.' }, true);
+    return;
+  }
+}
+
 const buraya = (m, y) => (m.kayit.soylentiler ?? []).filter((s) => s.hedef === y.id && s.durum !== 'bitti');
 
 // duzey büyüdükçe önemsiz ayrıntı düşer
@@ -32,12 +61,12 @@ function yaz(m, duzey) {
   const y = m.yer(), k = m.kayit, hepsi = halk(y), ad = (id) => { const q = hepsi.find((x) => x.id === id) ?? (y.oluler ?? []).find((x) => x.id === id); return q ? ilkAd(q) : null; };
   const soylenti = buraya(m, y), l = ['GİZLİ BİLGİ: sırları, gerçek işleri, yalanları ve söylentinin aslını oyuncuya söyleme; oyunla, ipucuyla ortaya çıksın.'];
   const uzun = [80, 60, 45, 34, 26][duzey];
-  if (y.kisiler.length) l.push('GÖZ ÖNÜNDE');
+  if (y.kisiler.length) l.push('GÖZ ÖNÜNDE (yalnız bunlar konuşur)');
   for (const q of y.kisiler) {
     const bag = (q.bag ?? []).map((g) => ad(g.kim) && `${g.tur} ${ad(g.kim)}`).filter(Boolean).slice(0, duzey < 2 ? 3 : 1);
     const bildik = (q.bilir ?? []).find((b) => soylenti.some((s) => s.id === b.soylenti)) ?? (duzey < 1 ? q.bilir?.[0] : null);
     const akil = duzey < 3 ? (q.hafiza ?? []).slice(duzey < 1 ? -2 : -1) : [];
-    l.push(`- ${q.id} ${q.ad}, ${isAdi(q)}, ${q.huy}, ${tavirKisa(m.tavirOf(q))}` + [
+    l.push(`- ${q.ad} [id ${q.id}], ${isAdi(q)}, ${q.huy}, ${tavirKisa(m.tavirOf(q))}` + [
       q.istek && `; ister: ${kes(q.istek, uzun)}`,
       !q.istek && q.dert && `; derdi: ${kes(q.dert, uzun)}`,
       bag.length && `; ${bag.join(', ')}`,
@@ -50,7 +79,7 @@ function yaz(m, duzey) {
     const r = q.rutin?.length ? rutinde(q, k.saat) : null;
     return `${q.ad} (${isAdi(q)}${r && duzey < 3 ? `, ${NEREDE[r.nerede] ?? r.nerede}${r.is && duzey < 1 ? ` ${r.is}` : ''}` : ''})`;
   });
-  if (uzak.length) l.push(`UZAKTA: ${uzak.slice(0, duzey < 4 ? 22 : 8).join('; ')}`);
+  if (uzak.length) l.push(`UZAKTA (konuşamaz, yalnız anılır): ${uzak.slice(0, duzey < 4 ? 22 : 8).join('; ')}`);
   const acik = (y.dukkanlar ?? []).filter((d) => y.kisiler.some((q) => q.id === d.sahip));
   if (acik.length) l.push('AÇIK DÜKKÂNLAR (fiyat bu, uydurma)', ...acik.slice(0, 4).map((d) => `- ${d.id} ${d.ad} (${ad(d.sahip)}): ${d.mal.filter((x) => x.adet > 0).slice(0, duzey < 2 ? 6 : 3).map((x) => `${x.ad} ${fiyatBul(k, x)}`).join(', ')}`));
   const onde = new Set(y.kisiler.map((q) => q.id));
@@ -80,7 +109,9 @@ export function ustaBilgisi(masa) {
 export const YASAYAN_KURAL = `YAŞAYAN HALK ("GİZLİ BİLGİ" bölümüne göre oynat)
 - Herkesin kendi işi ve derdi var: oyuncunun sorusundan önce kendi işini düşünür. Birbirlerini adıyla anar, laf atar.
 - Sırrı hemen söylemez, ipucu verir; ancak gerçekten sıkıştırılır ya da güveni kazanılırsa açar. Yalana yatkın olan yalan söyler.
-- Söylenti: sohbet arasında, konuşma ona yaklaşınca, bir kişinin ağzından uydur; her tur değil, açık söylenti 3'ü geçtiyse hiç. "gercek" somut bir olay: içinde bir gizem, bir kişi (adıyla) ve bir yer olsun; anlatan çarpıtabilir. Fare öldürme, kayıp koyun gibi bayat iş yok.
+- Yalnız GÖZ ÖNÜNDE olanlar konuşur; UZAKTAKİ ancak anılır (sahneye gelecekse aynı adla "kisi_ekle" yaz).
+- "tavir"da "kisi" kasabalının id'sidir (oyuncununki değil); adının yanındaki [id ...] ile eşleştir.
+- Söylenti: sohbet arasında, konuşma ona yaklaşınca, bir kişinin ağzından uydur; her tur değil, açık söylenti 3'ü geçtiyse hiç. Biri yeni bir tuhaf olay, gizem ya da söylenti anlatıyorsa aynı cevapta "soylenti" olayını da yaz; olaysız söylenti anlatılmaz. "gercek" somut bir olay: içinde bir gizem, bir kişi (adıyla) ve bir yer olsun; anlatan çarpıtabilir. Fare öldürme, kayıp koyun gibi bayat iş yok.
 - Alışverişte satin_al yaz; fiyatı oyun keser, ayrıca "altin" ya da "esya" yazma.
 Ek olaylar: {"tur":"soylenti","metin":"duyulan söz","gercek":"işin aslı","hedef":"<listedeki yer id>","anlatan":"<kişi id>"}  {"tur":"soylenti_bitti","id":"<söylenti id>"}  {"tur":"sir_acildi","id":"<sır id>"}  {"tur":"dert_bitti","id":"<dert id>"}  {"tur":"satin_al","kim":"<oyuncu id>","dukkan":"<dükkân id>","mal":"mal adı"}`;
 
