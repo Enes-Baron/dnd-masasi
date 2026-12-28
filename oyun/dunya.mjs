@@ -122,8 +122,73 @@ export function dusmanUret(r, y) {
 export const GRUPLAR = [
   { id: 'kozyiyenler', ad: 'Köz Yiyenler', renk: '#d8582a', x: 2, y: -2, boy: 5, amac: 'Son Ocak\'ın korunu ele geçirmek', isler: ['bir köyün ocağını söndürdü', 'yolu kesip yolculardan kor istedi', 'terk edilmiş bir tapınağa yerleşti'], etki: -8 },
   { id: 'tahsil', ad: 'Tahsil Dairesi', renk: '#c9a33f', x: -5, y: 3, boy: 6, amac: 'Bütün borçları tek elde toplamak', isler: ['kasabanın ambarına haciz koydu', 'borcunu ödeyemeyenleri madene yolladı', 'yeni bir vergi ilan etti'], etki: -5 },
-  { id: 'cancilar', ad: 'Çancılar', renk: '#6fa8c9', x: 6, y: 5, boy: 7, amac: 'Uyuyan devi uyandırmamak', isler: ['bir geçidi yolculara kapattı', 'gece çan çalmayı yasakladı', 'dağdan gelen sesleri dinlemeye başladı'], etki: 2 },
+  { id: 'cancilar', ad: 'Çancılar', renk: '#6fa8c9', x: 6, y: 5, boy: 6, amac: 'Uyuyan devi uyandırmamak', isler: ['bir geçidi yolculara kapattı', 'gece çan çalmayı yasakladı', 'dağdan gelen sesleri dinlemeye başladı'], etki: 2 },
   { id: 'haritacilar', ad: 'Kayıp Haritacılar', renk: '#7ab07a', x: 1, y: 4, boy: 6, amac: 'Haritanın dışına yol açmak', isler: ['haritanın dışından dönen bir yolcu getirdi', 'yeni keşif ekibi için adam toplamaya başladı', 'yasak bir haritayı satışa çıkardı'], etki: 3 },
   { id: 'kizilsancak', ad: 'Kızıl Sancak', renk: '#b8344a', x: -3, y: -5, boy: 5, amac: 'Yolları haraca bağlamak', isler: ['bir kervanı bastı', 'köprüyü tutup geçiş parası istedi', 'bir köyün gençlerini zorla yanına aldı'], etki: -7 },
   { id: 'gecepazari', ad: 'Gece Pazarı', renk: '#9a6fc4', x: 4, y: -4, boy: 6, amac: 'Satılmayacak şeyi satın almak', isler: ['bir gecelik gizli pazar kurdu', 'birinin gölgesini satın aldı', 'çalıntı bir tacı elden ele dolaştırdı'], etki: 0 },
 ];
+
+// Her grubun sırayla peşine düştüğü işler. adimlar: saat ilerledikçe görülenler. sonuc: saat dolunca dünyada kalan iz.
+const H = (cumle, sonuc, olan, ...adimlar) => ({ cumle, sonuc, olan, adimlar });
+const HEDEFLER = {
+  kozyiyenler: [H('Yakındaki bir ocağı ele geçirip söndürmek', 'el', 'bir ocağı söndürüp yerine oturdu', 'Ocakların başında yabancılar görülüyor', 'Geceleri kor çalınıyor'), H('Son Ocak yolunu kesmek', 'yol', 'Son Ocak yolunu kesti', 'Yol boyunda nöbet ateşleri yanıyor', 'Yolculardan kor isteniyor')],
+  tahsil: [H('Bir yerin ambarına haciz koymak', 'el', 'bir ambara haciz koyup başına adam dikti', 'Tahsildarlar defter tutuyor', 'Borç senetleri el değiştiriyor'), H('Pazarın bütün alacaklarını toplamak', 'fiyat', 'alacakları topladı, çarşıda fiyatlar fırladı', 'Esnaf veresiyeyi kesiyor', 'Ambarlar kilitleniyor')],
+  cancilar: [H('Dağ geçidini yolculara kapatmak', 'yol', 'bir geçidi kapattı', 'Geçitte çanlar asılıyor', 'Yolcular geri çevriliyor'), H('Devi uyutacak çan kulesini dikmek', 'iyilik', 'çan kulesini dikti', 'Köylerden bakır toplanıyor', 'Geceleri döküm ocağı yanıyor')],
+  haritacilar: [H('Haritanın dışına bir keşif kolu çıkarmak', 'iyilik', 'keşif kolundan sağ dönen bir yolcu getirdi', 'Keşif için adam toplanıyor', 'Erzak yüklü katırlar yola hazırlanıyor'), H('Yasak haritaları satışa çıkarmak', 'fiyat', 'yasak haritaları sattı, rehber ve erzak pahalandı', 'El altından çizimler dolaşıyor', 'Rehberler ücret artırıyor')],
+  kizilsancak: [H('Bir köprüyü tutup geçiş parası almak', 'yol', 'bir köprüyü tutup yolu haraca bağladı', 'Yollarda kızıl bez parçaları görülüyor', 'Bir kervan soyuldu'), H('Rakiplerinin kolunu dağıtmak', 'kapisma', 'rakip bir grupla kapıştı', 'Silah satışı arttı', 'İki tarafın adamları hanlarda itişiyor')],
+  gecepazari: [H('Gizli pazarı kuracak bir yer edinmek', 'el', 'bir yerde pazarını kurdu', 'Geceleri fenerli arabalar geçiyor', 'Birileri boş ev soruyor'), H('Başkalarının malını elden ele geçirmek', 'kapisma', 'çalıntı bir taç yüzünden başka bir grupla kapıştı', 'Çalıntı mal ucuza satılıyor', 'Alıcılar birbirini kolluyor')],
+};
+const hedefKaydi = (g) => HEDEFLER[g.id][(g.sira ?? 0) % HEDEFLER[g.id].length];
+// Eski kayıtlarda eksik alanlar burada dolar.
+export function grupHazirla(g) { g.sira ??= 0; g.hedef ??= hedefKaydi(g).cumle; return g; }
+const haberEkle = (kayit, h) => { kayit.haberler.push({ id: 'h' + tohumlu(`${kayit.tohum}|${kayit.gun}|${h.metin}|${kayit.haberler.length}`).tam(1e5, 9.9e7).toString(36), gun: kayit.gun, itibar: 0, ...h }); if (kayit.haberler.length > 200) kayit.haberler.shift(); };
+
+// Grubun saatini n adım oynatır (eksi: engellendi). Saat dolarsa sonucu dünyaya işler ve yeni hedef seçer.
+export function grupAdimi(m, g, n, r) {
+  const k = m.kayit, s = GRUPLAR.find((q) => q.id === g.id); if (!s) return null;
+  grupHazirla(g);
+  const once = g.saat; g.saat = Math.max(0, Math.min(s.boy, g.saat + n));
+  const h = hedefKaydi(g);
+  if (g.saat < s.boy) {
+    g.son = g.saat ? h.adimlar[Math.min(h.adimlar.length - 1, Math.floor((g.saat - 1) * h.adimlar.length / (s.boy - 1)))] : '';
+    const orta = Math.ceil(s.boy / 2);
+    if (once < orta && g.saat >= orta) haberEkle(k, { metin: `${s.ad} hakkında söylenti: ${g.son.toLocaleLowerCase('tr')}.`, x: s.x, y: s.y, yer: yerId(s.x, s.y), siddet: 1, grup: g.id });
+    return null;
+  }
+  const x = s.x + r.tam(-4, 4), y = s.y + r.tam(-4, 4), q = m.yer(yerId(x, y)), burada = q.id === k.konum;
+  let olan = h.olan;
+  if (h.sonuc === 'el' && !burada) {
+    q.sahip = g.id;
+    if (!q.nesneler.some((o) => o.renk === s.renk)) q.nesneler.push({ id: 'n-' + g.id, model: 'bayrak', x: 4.9, z: 1.2, don: -.4, olcek: 1.1, tohum: 7, renk: s.renk });
+    if (q.kisiler.length > 1) q.kisiler.pop();
+    q.kisiler.push(kisiUret(`${k.tohum}${k.gun}${g.id}`, 'parali', { tavir: Math.max(-60, Math.min(60, -20 + g.tavir)), dert: `${s.ad} adına burayı tutuyor` }));
+  } else if (h.sonuc === 'yol' && !burada) {
+    q.kesik = g.id; if (!q.dusmanlar.length) q.dusmanlar = dusmanSec(r, q, m.seviye());
+  } else if (h.sonuc === 'fiyat') k.fiyat = Math.min(200, (k.fiyat ?? 100) + 15);
+  else if (h.sonuc === 'kapisma') {
+    const d = r.sec(k.gruplar.filter((o) => o !== g)); d.saat = Math.max(0, d.saat - 2);
+    olan = `${GRUPLAR.find((o) => o.id === d.id).ad} ile kapıştı`;
+  } else if (h.sonuc === 'iyilik' && !burada) q.itibar = Math.min(100, q.itibar + 5);
+  q.notlar.push(`${k.gun}. gün: ${s.ad} ${olan}.`); q.notlar = q.notlar.slice(-14);
+  haberEkle(k, { metin: `${s.ad}, ${q.ad} yakınında ${olan}.`, x, y, yer: q.id, siddet: 3, grup: g.id });
+  g.saat = 0; g.son = ''; g.sira++; g.hedef = hedefKaydi(g).cumle;
+  return { grup: g.id, sonuc: h.sonuc, yer: q.id };
+}
+
+// Gün dönünce: düşman olduğun grup aksar, dost olduğun grup hızlanır.
+export function gruplarGun(m, r) {
+  for (const g of m.kayit.gruplar) {
+    if (g.tavir <= -25 && r.sans(.3)) grupAdimi(m, g, -1, r);
+    else if (r.sans(g.tavir >= 25 ? .5 : .35)) grupAdimi(m, g, 1, r);
+  }
+}
+
+// Oyuncuların yaptığı duyulunca yakındaki gruplar etkilenir: iyilik kötü grubu, kötülük iyi grubu aksatır; grubun tuttuğu yerde olay çıkarmak onu geriletir.
+export function gruplarHaber(m, yer, itibar) {
+  for (const g of m.kayit.gruplar) {
+    const s = GRUPLAR.find((q) => q.id === g.id), tuttugu = yer.sahip === g.id && itibar < 0;
+    if (!tuttugu && !(Math.abs(itibar) >= 10 && itibar * s.etki < 0 && uzaklik(s, yer) <= 4)) continue;
+    grupAdimi(m, g, -1, tohumlu(`${m.kayit.tohum}|h|${m.kayit.sayac}|${g.id}`));
+    if (tuttugu) g.tavir = Math.max(-100, g.tavir - 10);
+  }
+}
