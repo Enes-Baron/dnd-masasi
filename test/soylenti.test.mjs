@@ -155,9 +155,10 @@ test('hedefte iz sürülürken o tura özel satır çıkar; aslı yalnız ustaya
     const { m, k, sor, liste } = kur(surum);
     k.soylentiler = [{ id: 'sabc', metin: 'Kuyuda ses var', gercek: 'MUHTAR_TUZ_SAKLIYOR', hedef: k.konum, gun: 1, durum: 'yerlesti', kim: [] }];
     const istem = istemKur(m, { metin: 'x', eylem: IZ });
-    if (surum) { assert.doesNotMatch(istem, /İZ SÜRÜLÜYOR|soylenti_bitti" yaz/); continue; }
+    if (surum) { assert.doesNotMatch(istem, /İZ SÜRÜLÜYOR|soylenti_bitti": ilk iz/); continue; }
     assert.match(istem, /İZ SÜRÜLÜYOR \(sabc\).*soylenti_bitti/);
-    assert.match(istem, /aslını öğrendiyse aynı cevapta "soylenti_bitti"/);
+    assert.match(istem, /"soylenti_bitti": ilk iz yetmez\. İşi kimin, neden yaptığı/);
+    assert.match(istem, /İZ SÜRÜLÜYOR.*İlk iz yetmez/);
     assert.match(istem, /ASLI: MUHTAR_TUZ_SAKLIYOR/);
     assert.doesNotMatch(istem, /SÖYLENTİ SORUYOR/);
     assert.doesNotMatch(istemKur(m, { metin: 'x', eylem: 'uyurum' }), /İZ SÜRÜLÜYOR/);

@@ -220,3 +220,14 @@ test('turda iki alıcı karışmaz', async () => {
   assert.deepEqual([p.altin, p2.altin, d.mal[0].adet], [16, 16, 2]);
   assert.ok(p.esya.includes('Tuz kesesi') && p2.esya.includes('Tek eldiven') && !p.esya.includes('Tek eldiven'));
 });
+
+test('esya adet: yaşayan dünyada o kadar girer, sınır 24; sürüm 1 ve 2 tek koyar', () => {
+  for (const [surum, beklenen] of [[undefined, [3, 1, 24]], [2, [1, 1, 23]], [1, [1, 1, 23]]]) {
+    const { m, k, p } = kur(); if (surum) k.surum = surum;
+    const ver = (ad, adet) => { m.uygula({ tur: 'esya', kim: p.id, ad, adet }); return p.esya.filter((e) => e === ad).length; };
+    p.esya = [];
+    const uc = ver('Ok', 3), bir = ver('Mum', undefined);
+    p.esya = Array(22).fill('Taş'); ver('Taş', 99);
+    assert.deepEqual([uc, bir, p.esya.length], beklenen, `sürüm ${surum ?? 3}`);
+  }
+});

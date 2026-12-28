@@ -50,7 +50,7 @@ export function izIstegi(m, is) {
   if (!yasarMi(m.kayit) || is.tip === 'varis' || soylentiSorar(is)) return '';
   const suruyor = sozleri(is).some((x) => { const t = katla(x); return IZ_SUR.test(t) || /soylenti|hikaye|rivayet|efsane|aslini|(?<![a-z])ar(a|i)(rim|riz|yorum|yoruz)(?![a-z])/.test(t); });
   const l = suruyor ? buraya(m, m.yer()).slice(-2) : [];
-  return l.length ? `İZ SÜRÜLÜYOR (${l.map((s) => s.id).join(', ')}): izi ve aslı bu yerde. Aslı ortaya çıkarsa aynı cevapta "soylenti_bitti" yaz; yeni söylenti açma.` : '';
+  return l.length ? `İZ SÜRÜLÜYOR (${l.map((s) => s.id).join(', ')}): izi ve aslı bu yerde; yeni söylenti açma. İlk iz yetmez: "soylenti_bitti" yalnız işi kimin, neden yaptığı açığa çıkarsa.` : '';
 }
 // Ad, Türkçe ekle de geçebilir: "Kulesi'nde", "Kulesinde"
 const adYeri = (metin, ad) => metin.search(new RegExp(`(?<![a-z0-9])${katla(ad).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:n?[dt][ae](?:n|ki)?|n?[ae]|y[aeiu]|n?[iu]n)?(?![a-z0-9])`));
@@ -124,7 +124,7 @@ export const YASAYAN_KURAL = `YAŞAYAN HALK ("GİZLİ BİLGİ" bölümüne göre
 - Yalnız GÖZ ÖNÜNDE olanlar konuşur; UZAKTAKİ ancak anılır (sahneye gelecekse aynı adla "kisi_ekle" yaz).
 - "tavir"da "kisi" kasabalının id'sidir (oyuncununki değil); adının yanındaki [id ...] ile eşleştir.
 - Söylenti: konuşma yaklaşınca bir kişinin ağzından uydur; her tur değil, açık söylenti 3'ü geçtiyse hiç. Yeni tuhaf olay ya da gizem anlatan olursa aynı cevapta "soylenti" olayını yaz; olaysız söylenti anlatılmaz. "gercek": adlı birinin sakladığı iş, zarar gören ya da çıkar sağlayan biri, orada bulunacak somut iz ya da seçim; "yankıydı, rüzgârdı, yanlıştı" yasak. Örnek: "Hancı Suna kilerde kaçak tuz saklıyor; eşikteki beyaz izi gören tahsildar sus payı alıyor." Söz çarpıtabilir. Fare, kayıp koyun gibi bayat iş yok.
-- Oyuncu bir söylentinin aslını öğrendiyse aynı cevapta "soylenti_bitti" yaz.
+- "soylenti_bitti": ilk iz yetmez. İşi kimin, neden yaptığı oyuncuya açıkça söylendi ya da gösterildiyse aynı cevapta yaz; yalnız iz bulunduysa söylenti açık kalır.
 - Replikteki sözü anlatıda tırnakla tekrarlama.
 - Alışverişte satin_al yaz; fiyatı oyun keser, ayrıca "altin" ya da "esya" yazma.
 Ek olaylar: {"tur":"soylenti","metin":"duyulan söz","gercek":"işin aslı","hedef":"<listedeki yer id>","anlatan":"<kişi id>"}  {"tur":"soylenti_bitti","id":"<söylenti id>"}  {"tur":"sir_acildi","id":"<sır id>"}  {"tur":"dert_bitti","id":"<dert id>"}  {"tur":"satin_al","kim":"<oyuncu id>","dukkan":"<dükkân id>","mal":"mal adı"}`;

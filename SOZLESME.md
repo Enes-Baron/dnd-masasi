@@ -18,7 +18,7 @@ Yeni masalar `surum: 3` ile açılır. Sürüm 1 ve 2 kayıtların dünyası, ad
 
 **Başlangıç.** Koordinat yine `0,0`'dır, tehdit ve grup uzaklığı oradan ölçülür. Ama oranın türü, doğası, adı, saat, hava ve durum tohumdan çıkar. `kayit.basla = {durum, metin, tanisik:true|false, saat, hava}`. `kayit.guvenli = <yer id>`: düşmansız son yerleşim ya da başlangıç; bayılınca oraya dönülür. "Son Ocak", "Müzeyyen" ve hep akşam açılış sürüm 3'te hiç geçmez.
 
-**İz ve söylenti.** İz sürmek, incelemek, araştırmak ya da bilinen bir söylentiden söz etmek "söylenti sormak" sayılmaz. Grup açık bir söylentinin hedefinde iz sürüyorsa istem o tura `İZ SÜRÜLÜYOR (<id>)` satırını ekler; aslı öğrenilirse ustanın aynı cevapta `soylenti_bitti` yazması beklenir.
+**İz ve söylenti.** İz sürmek, incelemek, araştırmak ya da bilinen bir söylentiden söz etmek "söylenti sormak" sayılmaz. Grup açık bir söylentinin hedefinde iz sürüyorsa istem o tura `İZ SÜRÜLÜYOR (<id>)` satırını ekler; `soylenti_bitti` ilk izde değil, işi kimin neden yaptığı oyuncuya söylenince ya da gösterilince yazılır. `esya` olayında `adet` 1'den büyükse çantaya o kadar girer (sınır 24).
 
 **Usta kestirmeden satarsa.** Oyuncunun hamlesi açık dükkândaki bir malı almaksa ve usta `satin_al` yerine `esya` yazdıysa oyun bunu satışa çevirir: stok düşer. Ustanın eksi `altin`ı liste tutarına eşitse silinir, fiyatı oyun keser; eşit değilse ya da yoksa ustanın yazdığı geçerli kalır.
 
