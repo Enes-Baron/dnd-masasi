@@ -7,7 +7,7 @@
 | Harita kaba, adlar kesiliyor, genişlik hissi yok | Altıgen maket kuruldu | Bitti |
 | Dünya çok dolu: 31x31 karenin 644'ü (%67) yerleşim ya da özel yer | Yerleri seyrelt, araya yol ve yaban koy; mevcut kaydı bozmamak için yeni masalarda | Bitti (yeni masalarda) |
 | Aynı 31x31 alanda 59 ad tekrar ediyor (en çok 3 kez) | Hece sayısını artır, yakın çevrede ad tekrarını engelle | Azaldı: 961 yerde 946 ayrı ad (yeni masalarda) |
-| Akıcılık hedefin altında: Intel UHD, 1280x720, 32-36 fps (hedef 50) | Gölge seyrek yenilenir, düşük/yüksek görüntü ayarı (`arac/fps.mjs`) | Bitti: Intel UHD, 1280x720 dövüş 51 fps, düşükte 103 |
+| Akıcılık hedefin altında: Intel UHD, 1280x720, 32-36 fps (hedef 50) | Gölge seyrek yenilenir, düşük/yüksek görüntü ayarı (`arac/fps.mjs`) | Bitti (28 Aralık): Intel UHD, 1920x1080 ekranda dövüş karesi 28 ms'den 14 ms'e indi, ekranda 56 fps, düşükte 131. Önceki 51 fps 1280x720 ölçümüydü. Parlama tek geçişte birleşiyor (`web/post.js`), malzeme Lambert. Girişte inen veri 2634 KB'tan 624 KB'a, ikinci girişte 5 KB'a indi |
 | Ev ağı dışından davet yok | Tailscale Funnel (sabit adres) ya da Cloudflare hızlı tünel (adres her açılışta değişir) | Enes'in onayı şart |
 | Davette hangi adresin gönderileceği belirsiz | Tek adres önde, ötekiler "Başka adres" altında | Bitti |
 | Dövüşte konum ve hareket yok | Her yerde 4 bölge; düğmeyle ya da yazarak geçilir, siper ve yüksek yer zarı etkiler | Bitti |

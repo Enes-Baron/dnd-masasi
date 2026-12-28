@@ -1,9 +1,6 @@
 // Masa ve üstündeki dünya. Durumu alır, çizer, olayları oynatır; kurala karışmaz.
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { postKur } from './post.js';
 import { Kalip, MAT, karis, koyu, acik, TAU } from './modeller/kalip.js';
 import { rolModel, oyuncuModel, yaratikModel, nesneModel } from './modeller/index.js';
 import { zarYap, zarKonum, ZAR_SURE, yuzDonusu, ZAR_R } from './modeller/zar.js';
@@ -38,8 +35,7 @@ export async function sahneKur(kap, { tiklandi = () => {}, uzerinde = () => {} }
   const yerIsik = [0, 1, 2].map(() => { const l = new THREE.PointLight('#ffa04c', 0, 7, 2); sahne.add(l); return l; });
 
   // ---- post ----
-  const hedef = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: +(sorgu.get('ms') ?? 4) }), kompoz = new EffectComposer(cizer, hedef);
-  const parlama = new UnrealBloomPass(new THREE.Vector2(4, 4), .32, .35, 1); kompoz.addPass(new RenderPass(sahne, kamera)); kompoz.addPass(parlama); kompoz.addPass(new OutputPass());
+  const post = postKur(cizer, sahne, kamera, { ornek: +(sorgu.get('ms') ?? 4) });
   const postsuz = sorgu.has('nopost');
   cizer.info.autoReset = false; gunes.shadow.autoUpdate = false;   // gölge yalnız kımıldayan varken her karede, dururken dört karede bir
   let goruntu = 'yuksek', kareNo = 0, hareket = true;
@@ -234,7 +230,7 @@ export async function sahneKur(kap, { tiklandi = () => {}, uzerinde = () => {} }
     kamera.position.set(Math.sin(yaw) * Math.cos(eg) * ro, Math.sin(eg) * ro, Math.cos(yaw) * Math.cos(eg) * ro + .35); kamera.lookAt(0, .35, .12 - yakin * .1);
   }
   let kalite = 1;
-  function boyut() { const w = kap.clientWidth, h = kap.clientHeight, o = Math.min(devicePixelRatio, goruntu === 'dusuk' ? 1 : 1.5) * kalite; cizer.setPixelRatio(o); cizer.setSize(w, h, false); kompoz.setPixelRatio(o); kompoz.setSize(w, h); parlama.setSize(w * o / 2, h * o / 2); kamera.aspect = w / h; kamera.updateProjectionMatrix(); }
+  function boyut() { const w = kap.clientWidth, h = kap.clientHeight, o = Math.min(devicePixelRatio, goruntu === 'dusuk' ? 1 : 1.5) * kalite; cizer.setPixelRatio(o); cizer.setSize(w, h, false); post.boyut(w * o, h * o); kamera.aspect = w / h; kamera.updateProjectionMatrix(); }
   new ResizeObserver(boyut).observe(kap); boyut();
 
   // ---- fare ----
@@ -254,7 +250,7 @@ export async function sahneKur(kap, { tiklandi = () => {}, uzerinde = () => {} }
   let T = 0, son = null, yerId = null, siradaki = null; const donuk = sorgu.has('t') ? +sorgu.get('t') : null;
   function isik(saat) {
     const s = ((saat % 24) + 24) % 24, i = ISIKLAR.findIndex((q) => q[0] > s), a = ISIKLAR[i - 1], b = ISIKLAR[i], u = (s - a[0]) / (b[0] - a[0]);
-    gunes.color.set(a[1]).lerp(new THREE.Color(b[1]), u); gunes.intensity = a[2] + (b[2] - a[2]) * u; dolgu.color.set(a[3]).lerp(new THREE.Color(b[3]), u); dolgu.intensity = a[4] + (b[4] - a[4]) * u;
+    gunes.color.set(a[1]).lerp(new THREE.Color(b[1]), u); gunes.intensity = a[2] + (b[2] - a[2]) * u; dolgu.color.set(a[3]).lerp(new THREE.Color(b[3]), u); dolgu.intensity = (a[4] + (b[4] - a[4]) * u) * 1.12;
     const ug = (s - 6) / 13; gunes.position.set(-9 + (s > 6 && s < 19 ? ug * 7 : 1), 13, s > 6 && s < 19 ? 4 + ug * 4 : 6); karanlik = 1 - yumusak(2.2, 3.2, gunes.intensity); temel = [gunes.intensity, dolgu.intensity, gunes.color.clone()]; gunes.shadow.needsUpdate = true;
   }
   let karanlik = 0, temel = null; const _zr = new THREE.Color();
@@ -306,7 +302,7 @@ export async function sahneKur(kap, { tiklandi = () => {}, uzerinde = () => {} }
     if (temel) { gunes.intensity = temel[0] * (1 + za * (iyi ? .18 : -.4)); dolgu.intensity = temel[1] * (1 + za * (iyi ? .12 : -.3)); gunes.color.copy(temel[2]); if (za) gunes.color.lerp(_zr.set(iyi ? '#ffc863' : '#7d6fb0'), za * .5); }
     havaOynat(T); buyuOynat(); kameraKoy(dt);
     if (hareket || (atis && zar.visible) || kareNo++ % 4 === 0) gunes.shadow.needsUpdate = true;
-    cizer.info.reset(); if (postsuz || goruntu === 'dusuk') cizer.render(sahne, kamera); else kompoz.render();
+    cizer.info.reset(); if (postsuz || goruntu === 'dusuk') { cizer.setRenderTarget(null); cizer.render(sahne, kamera); } else post.ciz();
   }
   const bekle = () => new Promise((r) => setTimeout(r));
   async function yeniYer(d, ilerleme) {

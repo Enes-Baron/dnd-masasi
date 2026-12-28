@@ -23,6 +23,12 @@ test('sunucu', async (t) => {
     for (const y of ['/../package.json', '/%2e%2e/oyun/yz.mjs', '/m/three/../../package.json', '/..%5c..%5cpackage.json', '/kayit/x.json', '/m/three/%2e%2e/%2e%2e/sunucu.mjs']) assert.equal((await iste(y)).kod, 404, y);
     assert.equal((await iste('/ortak/katalog.mjs')).kod, 200);
   });
+  await t.test('dosyalar sıkışık gider, değişmeyen baştan inmez', async () => {
+    const al = (yol, headers) => fetch(kok + yol, { headers }), asil = await (await al('/sahne.js', { 'accept-encoding': 'identity' })).text();
+    for (const k of ['br', 'gzip']) { const r = await al('/sahne.js', { 'accept-encoding': k }); assert.equal(r.headers.get('content-encoding'), k); assert.equal(await r.text(), asil); }
+    const r = await al('/m/three/build/three.core.js'); await r.arrayBuffer(); assert.match(r.headers.get('cache-control'), /max-age/); assert.equal((await al('/sahne.js')).headers.get('cache-control'), 'no-cache');
+    const y = await al('/m/three/build/three.core.js', { 'if-none-match': r.headers.get('etag') }); assert.equal(y.status, 304); assert.equal((await y.arrayBuffer()).byteLength, 0);
+  });
   await t.test('masayı yalnız bu bilgisayar kurar', async () => {
     const g = { metod: 'POST', govde: '{}' };
     assert.equal((await iste('/api/masa', { ...g, basliklar: { origin: kok, 'x-forwarded-for': '1.2.3.4' } })).kod, 403);

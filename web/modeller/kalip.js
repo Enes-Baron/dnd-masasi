@@ -6,7 +6,7 @@ const _v = new THREE.Vector3(), _c = new THREE.Color(), _h = {};
 const YUKARI = new THREE.Vector3(0, 1, 0);
 
 function isimaliMalzeme(ek = {}) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .82, metalness: 0, side: THREE.DoubleSide, ...ek });
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, ...ek });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float isi;\nvarying float vIsi;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIsi = isi;');
@@ -16,7 +16,7 @@ function isimaliMalzeme(ek = {}) {
   return m;
 }
 export const MAT = isimaliMalzeme();
-export const SAYDAM = isimaliMalzeme({ transparent: true, opacity: .62, roughness: .35, depthWrite: true });
+export const SAYDAM = isimaliMalzeme({ transparent: true, opacity: .62, depthWrite: true });
 export const HAYAL = isimaliMalzeme({ transparent: true, opacity: .74, depthWrite: true });
 
 // Birim geometriler bir kez üretilir

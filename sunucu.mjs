@@ -1,7 +1,9 @@
 // DnD Masası sunucusu. `npm start` yalnız bu bilgisayara, `npm run davet` aynı ağdakilere de açılır.
 import { createServer } from 'node:http';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { readFile, writeFile, rename, mkdir, readdir } from 'node:fs/promises';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { brotliCompress, constants, gzip } from 'node:zlib';
+import { promisify } from 'node:util';
+import { readFile, writeFile, rename, mkdir, readdir, stat } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, sep, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,8 +68,16 @@ const davetler = () => {
 };
 async function govde(req) { let s = ''; for await (const p of req) { s += p; if (s.length > 4000) throw new Error('uzun'); } return s ? JSON.parse(s) : {}; }
 
+// Dosyalar bir kez sıkıştırılıp bellekte tutulur; dosya değişirse yenilenir.
+const br = promisify(brotliCompress), gz = promisify(gzip), dosyalar = new Map();
+async function dosyaAl(yol) {
+  const b = await stat(yol), im = b.mtimeMs + '-' + b.size, eski = dosyalar.get(yol); if (eski?.im === im) return eski.is;
+  const is = (async () => { const ham = await readFile(yol), kucuk = ham.length > 800 && extname(yol) !== '.woff2'; const [b1, g1] = kucuk ? await Promise.all([br(ham, { params: { [constants.BROTLI_PARAM_QUALITY]: 6 } }), gz(ham)]) : []; return { ham, br: b1, gzip: g1, etiket: '"' + createHash('sha1').update(ham).digest('base64url') + '"' }; })();
+  dosyalar.set(yol, { im, is }); is.catch(() => dosyalar.delete(yol)); return is;
+}
+
 const sunucu = createServer(async (req, res) => {
-  const ver = (kod, v, tur = 'application/json') => { res.writeHead(kod, { 'content-type': tur, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-cache', 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'" }); res.end(typeof v === 'string' || Buffer.isBuffer(v) ? v : JSON.stringify(v)); };
+  const ver = (kod, v, tur = 'application/json', saklama = 'no-cache') => { res.writeHead(kod, { 'content-type': tur, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': saklama, 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'" }); res.end(typeof v === 'string' || Buffer.isBuffer(v) ? v : JSON.stringify(v)); };
   try {
     const u = new URL(req.url, 'http://x'), yerel = yerelMi(req);
     if (u.pathname.startsWith('/api/')) {
@@ -87,7 +97,11 @@ const sunucu = createServer(async (req, res) => {
     const yol = decodeURIComponent(u.pathname), [on, kls] = YOLLAR.find(([b]) => yol.startsWith(b));
     const kok = join(KOK, kls), dosya = normalize(join(kok, yol.slice(on.length) + (yol.endsWith('/') ? 'index.html' : '')));
     if (!dosya.startsWith(normalize(kok)) || dosya.split(sep).some((p) => p.startsWith('.') && p.length > 1) || !TUR[extname(dosya)]) return ver(404, 'yok', 'text/plain');
-    return ver(200, await readFile(dosya), TUR[extname(dosya)]);
+    const v = await dosyaAl(dosya); res.setHeader('etag', v.etiket); res.setHeader('vary', 'accept-encoding');
+    const saklama = kls === 'web/' ? 'no-cache' : 'public, max-age=86400';   // kütüphane ve yazı tipi bir gün hiç sorulmaz
+    if (req.headers['if-none-match'] === v.etiket) { res.writeHead(304, { 'cache-control': saklama }); return res.end(); }
+    const kabul = String(req.headers['accept-encoding'] ?? ''), tur = v.br && /\bbr\b/.test(kabul) ? 'br' : v.gzip && /\bgzip\b/.test(kabul) ? 'gzip' : null; if (tur) res.setHeader('content-encoding', tur);
+    return ver(200, tur ? v[tur] : v.ham, TUR[extname(dosya)], saklama);
   } catch (e) { return ver(e.code === 'ENOENT' ? 404 : 400, 'yok', 'text/plain'); }
 });
 

@@ -29,7 +29,7 @@ const etiketler = new Map(), sayilar = []; let zarBilgi = null;
   let on = performance.now(), n = 0, sure = 0; const taban = 1;
   requestAnimationFrame(function kare(t) {
     requestAnimationFrame(kare); const dt = Math.min(.1, (t - on) / 1000); on = t; if (!haritaAcikMi()) { S.kare(t, dt); etiketKoy(t); }
-    if (dt < .1) { n++; sure += dt; } if (sure > 3) { const fps = n / sure, k = S.kalite(); if (fps < 40 && k > .75) S.kalite(Math.max(.75, k - .125)); n = sure = 0; } window.__fps = n / (sure || 1);
+    if (dt < .1) { n++; sure += dt; } if (sure > 3) { const fps = n / sure, k = S.kalite(); if (fps < 48 && k > .75) S.kalite(Math.max(.75, k - .125)); n = sure = 0; } window.__fps = n / (sure || 1);
   });
 }
 const yerler = [];
