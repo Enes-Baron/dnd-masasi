@@ -85,7 +85,11 @@ function bekleme() {
 let ustalar = null; const ustaAdi = () => { const u = ustalar && bul(ustalar, d.usta.id); if (!ustalar && ev) api('ustalar').then((l) => { ustalar = l; const e = $('#ustaadi'); if (e) e.textContent = ustaAdi(); }).catch(() => {}); return u ? u.ad : ''; };
 async function davetAc() {
   const { adresler, ag } = await api('davet'), l = adresler.map((a) => `${a}/#${kod}`);
-  kutuAc('Arkadaşını çağır', el('.secenek', {}, l.length ? [el('p', {}, 'Bu bağlantıyı açan herkes kendi karakterini kurup oturur.'), l.map((a) => el('.satir', {}, el('input', { readOnly: true, value: a, ariaLabel: 'Davet bağlantısı', onfocus: (e) => e.target.select() }), el('button', { onclick: async () => { try { await navigator.clipboard.writeText(a); uyar('Bağlantı kopyalandı.', true); } catch { uyar('Kopyalanamadı, elle seçip kopyala.'); } } }, 'Kopyala')))] : el('p', {}, 'Masa şu an yalnız bu bilgisayara açık.'), !ag && el('p', {}, 'Arkadaşların girsin diye oyunu kapatıp “Masayı Aç.bat” dosyasında davetli açılışı seç. Bu masa kaldığı yerden devam eder.')));
+  const kimler = (a) => { const [x, y] = new URL(a).hostname.split('.').map(Number); return x === 100 && y >= 64 && y < 128 ? 'Tailscale ağındakiler açar.' : x === 10 || (x === 192 && y === 168) || (x === 172 && y >= 16 && y < 32) ? 'Aynı evdekiler açar.' : 'Bu adrese ulaşabilenler açar.'; };
+  const kopyala = async (a) => { try { await navigator.clipboard.writeText(a); uyar('Bağlantı kopyalandı.', true); } catch { uyar('Kopyalanamadı, elle seçip kopyala.'); } };
+  const giris = (a, ozellik) => el('input' + ozellik, { readOnly: true, value: a, ariaLabel: 'Davet bağlantısı', onfocus: (e) => e.target.select() });
+  kutuAc('Arkadaşını çağır', el('.secenek.davet', {}, l.length ? [el('p', {}, kimler(l[0])), giris(l[0], '.buyuk'), el('button.ana', { onclick: () => kopyala(l[0]) }, 'Bağlantıyı kopyala'),
+    l.length > 1 && el('details', {}, el('summary', {}, 'Başka adres'), l.slice(1).map((a) => el('div', {}, el('.satir', {}, giris(a, ''), el('button', { onclick: () => kopyala(a) }, 'Kopyala')), el('small', {}, kimler(a)))))] : el('p', {}, 'Masa şu an yalnız bu bilgisayara açık.'), !ag && el('p', {}, 'Arkadaşların girsin diye oyunu kapatıp “Masayı Aç.bat” dosyasında davetli açılışı seç. Bu masa kaldığı yerden devam eder.')));
 }
 async function ustaAc() {
   const k = el('.secenek', {}, el('p', {}, 'Bilgisayarda bakılıyor…')); kutuAc('Ustayı kim oynatsın?', k);

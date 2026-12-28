@@ -15,6 +15,7 @@ const ONEM = { sehir: 6, kale: 5, kasaba: 5, liman: 4, han: 4, koy: 3, tapinak: 
 const TEHLIKE = ['Sakin', 'Tekin sayılır', 'Tehlikeli', 'Çok tehlikeli', 'Ölümcül', 'Dönen olmamış'];
 const H = Math.sqrt(3) * .92, Z = 1.5 * .92, konum = (x, y) => [(x + (y & 1 ? .5 : 0)) * H, y * Z], sis = new THREE.Color('#8b8078');
 const kucuk = (s) => s.toLocaleLowerCase('tr');
+if (!document.querySelector('link[href="harita.css"]')) document.head.append(el('link', { rel: 'stylesheet', href: 'harita.css' }));
 
 // Modelin parçaları tek kez üretilir, boyu 1 birime göre ölçülür
 const depo = new Map();
@@ -110,11 +111,30 @@ function maketKur(kap, { secildi, cizildi }) {
 let acik = null;
 export const haritaYenile = (d) => acik?.(d);
 export const haritaAcikMi = () => !!acik;
-export function haritaAc(d, { git, benimVar }) {
+export function haritaAc(d, { git, benimVar, isaretle }) {
   let sekme = 'harita', sec = null; const kap = el('.maket'), adlar = el('.adlar', { ariaHidden: 'true' }), bilgi = el('.yerbilgi'), don = el('button.donus', { onclick: () => M.merkez(d.yer) }, 'Bulunduğumuz yere dön'), dunya = el('.dunyada'), etiket = new Map();
+  const bayraklar = el('.bayraklar'), bayrak = new Map(); let taslak = null; // taslak: yazılmakta olan not {id, metin}
   // Adlar önem sırasıyla konur, öncekinin üstüne binecek olan gizlenir
+  function bayraklariKoy() {
+    const var_ = new Set(), kutular = [];
+    for (const q of d.harita) {
+      if (!q.isaret) continue; const n = M.ekranda(q.x, q.y, M.boy(q)); if (!n) continue; var_.add(q.id);
+      let e = bayrak.get(q.id); if (!e) { e = el('span', {}, el('b')); bayrak.set(q.id, e); bayraklar.append(e); }
+      if (e.firstChild.textContent !== q.isaret) e.firstChild.textContent = q.isaret;
+      e.style.transform = `translate(${(n[0] - 1).toFixed(1)}px, ${(n[1] - 24).toFixed(1)}px)`;
+      e.style.display = ''; kutular.push([n[0] - 1, n[1] - 24, n[0] - 1 + e.offsetWidth, n[1] - 24 + e.offsetHeight]); // adlar bayrağın üstüne binmesin
+    }
+    for (const [id, e] of bayrak) e.style.display = var_.has(id) ? '' : 'none';
+    return kutular;
+  }
+  function notKutusu() {
+    if (!sec) return null; if (!isaretle || !benimVar) return sec.isaret ? el('p', {}, `Not: ${sec.isaret}`) : null;
+    const id = sec.id, giris = el('input', { value: taslak?.id === id ? taslak.metin : sec.isaret ?? '', maxLength: 40, placeholder: 'Buraya bir not bırak', ariaLabel: 'Harita notu', oninput: (e) => { taslak = { id, metin: e.target.value }; } });
+    const yolla = (m) => { taslak = null; isaretle(id, m); };
+    return el('form.not', { autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); yolla(giris.value.trim()); } }, giris, el('button', { type: 'submit' }, sec.isaret ? 'Notu değiştir' : 'Not koy'), sec.isaret && el('button.yalin', { type: 'button', onclick: () => yolla('') }, 'Sil'));
+  }
   function adlariKoy() {
-    const dolu = [], gor = new Set(), w = kap.clientWidth, hh = kap.clientHeight, puan = (q) => (q.id === sec?.id ? 100 : 0) + (q.id === d.yer.id ? 50 : 0) + (ONEM[q.tur] ?? 0) + (q.gidildi ? .5 : 0);
+    const dolu = bayraklariKoy(), gor = new Set(), w = kap.clientWidth, hh = kap.clientHeight, puan = (q) => (q.id === sec?.id ? 100 : 0) + (q.id === d.yer.id ? 50 : 0) + (ONEM[q.tur] ?? 0) + (q.gidildi ? .5 : 0);
     for (const q of d.harita.filter((n) => puan(n) >= 1).sort((a, b) => puan(b) - puan(a) || altigenUzak(a, d.yer) - altigenUzak(b, d.yer))) {
       const oz = q.id === sec?.id || q.id === d.yer.id, [kx, ky] = M.ekranda(q.x, q.y, M.boy(q)) ?? []; if (kx === undefined) continue;
       let e = etiket.get(q.id); if (!e) { e = el('span', {}, q.ad); etiket.set(q.id, e); adlar.append(e); e._w = e.offsetWidth; e._h = e.offsetHeight; }
@@ -126,10 +146,12 @@ export function haritaAc(d, { git, benimVar }) {
   }
   function bilgiCiz() {
     const uz = sec && altigenUzak(sec, d.yer), engel = !benimVar ? 'Bu masada karakterin yok.' : d.savas ? 'Dövüş bitmeden yola çıkılmaz.' : d.bekleyen ? 'Önce bekleyen zar atılsın.' : d.mesgul ? 'Usta anlatıyor, birazdan çıkarsınız.' : '';
-    koy(bilgi, sec ? [el('h3', {}, sec.ad), el('p', {}, `${YER_TURLERI[sec.tur]?.ad ?? 'Yer'}, ${kucuk(BIYOMLAR[sec.biyom]?.ad ?? 'bilinmeyen diyar')}. ${sec.bolge}.`), el('p', {}, `${TEHLIKE[Math.min(5, sec.tehdit)]}. ${sec.gidildi ? 'Buraya gittiniz.' : 'Henüz gitmediniz.'}`), uz ? [el('p', {}, `Yol ${uz * 4} saat.`), el('button.ana', { disabled: !!engel, onclick: () => { git(sec.id); $('#kutu').close(); } }, 'Yola çık'), engel && el('small', {}, engel)] : el('p', {}, 'Şu an buradasınız.')] : [el('p', {}, 'Gitmek istediğin yere tıkla. Sürükle, tekerlekle yakınlaş.'), el('small', {}, 'Bulutların altını kimse bilmiyor. Yaklaştıkça ya da birinden duydukça açılır.')]);
+    const yazi = document.activeElement, odakta = bilgi.contains(yazi) && yazi.tagName === 'INPUT', imlec = odakta ? yazi.selectionStart : 0;
+    koy(bilgi, sec ? [el('h3', {}, sec.ad), el('p', {}, `${YER_TURLERI[sec.tur]?.ad ?? 'Yer'}, ${kucuk(BIYOMLAR[sec.biyom]?.ad ?? 'bilinmeyen diyar')}. ${sec.bolge}.`), el('p', {}, `${TEHLIKE[Math.min(5, sec.tehdit)]}. ${sec.gidildi ? 'Buraya gittiniz.' : 'Henüz gitmediniz.'}`), uz ? [el('p', {}, `Yol ${uz * 4} saat.`), el('button.ana', { disabled: !!engel, onclick: () => { git(sec.id); $('#kutu').close(); } }, 'Yola çık'), engel && el('small', {}, engel), notKutusu()] : el('p', {}, 'Şu an buradasınız.'), notKutusu()] : [el('p', {}, 'Gitmek istediğin yere tıkla. Sürükle, tekerlekle yakınlaş.'), el('small', {}, 'Bulutların altını kimse bilmiyor. Yaklaştıkça ya da birinden duydukça açılır.')]);
+    const g = odakta && bilgi.querySelector('input'); if (g) { g.focus(); g.setSelectionRange(imlec, imlec); }
   }
-  const dunyaCiz = () => koy(dunya, el('.saatler', {}, d.gruplar.map((g) => el('div', {}, el('h3', {}, g.ad), el('small', {}, `${g.amac}. Size karşı: ${g.tavir}.`), el('.kademe', { title: `${g.saat} / ${g.boy}` }, Array.from({ length: g.boy }, (_, i) => el('i', { stil: i < g.saat ? { background: g.renk } : {} })))))), el('h3', { stil: { margin: '18px 0 6px' } }, 'Kulağa gelenler'), d.haberler.length ? el('ul.duz', { stil: { maxWidth: '760px' } }, d.haberler.map((h) => el('li', {}, el('small', {}, `${h.gun}. gün  `), h.metin))) : el('p', {}, 'Buraya henüz bir haber ulaşmadı.'));
-  const harita = el('.harita', {}, kap, adlar, bilgi, don), sekmeler = el('.sekme', { stil: { marginBottom: '12px' } });
+  const dunyaCiz = () => koy(dunya, el('.saatler', {}, d.gruplar.map((g) => el('div', {}, el('h3', {}, g.ad), el('small', {}, `${g.amac}. Size karşı: ${g.tavir}.`), g.hedef && el('small', { stil: { display: 'block' } }, `Şu an: ${g.hedef}`), el('.kademe', { title: `${g.saat} / ${g.boy}` }, Array.from({ length: g.boy }, (_, i) => el('i', { stil: i < g.saat ? { background: g.renk } : {} })))))), el('h3', { stil: { margin: '18px 0 6px' } }, 'Kulağa gelenler'), d.haberler.length ? el('ul.duz', { stil: { maxWidth: '760px' } }, d.haberler.map((h) => el('li', {}, el('small', {}, `${h.gun}. gün  `), h.metin))) : el('p', {}, 'Buraya henüz bir haber ulaşmadı.'));
+  const harita = el('.harita', {}, kap, adlar, bayraklar, bilgi, don), sekmeler = el('.sekme', { stil: { marginBottom: '12px' } });
   const sekmeCiz = () => { koy(sekmeler, [['harita', 'Harita'], ['dunya', 'Dünyada olanlar']].map(([id, ad]) => el('button', { className: sekme === id ? 'secili' : '', onclick: () => { sekme = id; sekmeCiz(); } }, ad))); harita.hidden = sekme !== 'harita'; dunya.hidden = sekme !== 'dunya'; };
   const k = kutuAc('Bilinen dünya', sekmeler, harita, dunya); k.classList.add('genis');
   const M = maketKur(kap, { cizildi: adlariKoy, secildi: (q) => { sec = q; M.sec(q); bilgiCiz(); } });
