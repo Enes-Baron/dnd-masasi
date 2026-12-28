@@ -37,11 +37,22 @@ Baron'un çıkardığı, Enes'e ait olmayan ayrıntılar:
 ## Adımlar
 
 - [x] 1. Tur çekirdeği: iki kutu, sıra çubuğu, zar, 1 ve 20, pusu (`977510d`, 28 Aralık; yapay zekâ ustayla ve gerçek telefonda denenmedi)
+Enes 28 Aralık'ta yeni sırayı onayladı. Numaralar aşağıdaki başlıkları gösterir.
+
+**1. parça, yaşayan dünya**
 - [ ] 2. Rastgele başlangıç ve dünya
+- [ ] 2b. Hazır parçalardan kurulan kasaba, söylenti, hatırlayan ve laf atan halk, kısa anlatım (`SOZLESME.md`, "Yaşayan dünya")
+
+**2. parça, masa ve görüntü**
+- [ ] M. Canlanan maket, yeni figür ve mekânlar, karşıdaki usta, elle atılan zar, 1 ve 20 gösterisi
+- [ ] 6. Yaşayan mekân (duraklar, kişiye özel sahne)
+
+**3. parça, karakter**
 - [ ] 3. Uzmanlıklar
 - [ ] 4. Kareli envanter ve eşya nitelikleri
 - [ ] 5. Kamp, erzak, gece
-- [ ] 6. Yaşayan mekân
+
+**4. parça, son kat**
 - [ ] 7. Seçilen yedi fikir
 - [ ] 8. İki oyuncuyla deneme, karelere bakma, notlar
 
@@ -100,7 +111,7 @@ Aşağıdaki sayılar ve ayrıntılar benim tasarımım, denerken ayarlanabilir.
 
 **Yapılacak**
 - Tohumdan rastgele: bölge, yer türü, saat, hava ve durum (kervanda, zindanda, kazadan sonra, düğünde gibi). Tanışıklığı durum söyler.
-- Başlangıç noktası kayda `basla` olarak yazılır, tehdit oradan ölçülür. Bayılınca son güvenli yere dönülür.
+- Başlangıç koordinatı 0,0 kalır, orada ne olduğu tohumdan çıkar; durum kayda `basla` olarak yazılır, tehdit oradan ölçülür. Bayılınca son güvenli yere dönülür.
 - Sabit hancı, sabit bölge ve Son Ocak göndermeleri kalkar. Kareler gezildikçe üretilir, sınır çok uzak.
 - Yeni kurallar **`surum` 3** masalarda çalışır, sürüm 1 ve 2 kayıtlar eskisi gibi açılır.
 
