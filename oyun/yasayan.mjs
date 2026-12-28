@@ -115,6 +115,8 @@ function dukkanBul(y, o) {
 }
 const ayniMal = (mal, ad) => katla(mal.ad).trim() === katla(temiz(ad, 60));
 
+// Ustanın "esya" diye yazdığı satış: {adet, odendi}. Sembol olduğu için ustanın JSON'undan gelemez.
+export const SATIS = Symbol('satis');
 // Fiyatı liste belirler; bir şart tutmazsa yalnız sebebi yazılır, hiçbir şey değişmez.
 function satinAl(masa, o, kendi) {
   const y = masa.yer(), p = masa.oyuncu(o.kim) ?? (o.kim ? null : kendi); if (!p) return;
@@ -124,11 +126,13 @@ function satinAl(masa, o, kendi) {
   const mal = dk.mal.find((x) => ayniMal(x, o.mal)); if (!mal) return olmadi(`${dk.ad} bunu satmıyor`);
   const anahtar = `${p.id}|${dk.id}|${mal.ad}`; if (masa.alinan.has(anahtar)) return;
   if (!(mal.adet > 0)) return olmadi(`${mal.ad} kalmamış`);
-  const fiyat = fiyatBul(masa.kayit, mal);
-  if (p.altin < fiyat) return olmadi(`${mal.ad} ${fiyat} altın, parası yetmiyor`);
-  if (p.esya.length >= 24) return olmadi('çantası dolu');
-  p.altin -= fiyat; mal.adet--; p.esya.push(mal.ad); masa.alinan.add(anahtar);
-  masa.yaz('sistem', `${p.ad} ${fiyat} altına aldı: ${mal.ad}.`);
+  const adet = Math.min(o[SATIS]?.adet ?? 1, mal.adet, 24 - p.esya.length), odendi = !!o[SATIS]?.odendi, fiyat = fiyatBul(masa.kayit, mal) * Math.max(1, adet);
+  if (!odendi && p.altin < fiyat) return olmadi(`${mal.ad} ${fiyat} altın, parası yetmiyor`);
+  if (adet < 1) return olmadi('çantası dolu');
+  if (!odendi) p.altin -= fiyat;
+  mal.adet -= adet; p.esya.push(...Array(adet).fill(mal.ad)); masa.alinan.add(anahtar);
+  const ne = adet > 1 ? `${adet} × ${mal.ad}` : mal.ad;
+  masa.yaz('sistem', odendi ? `${p.ad} aldı: ${ne}.` : `${p.ad} ${fiyat} altına aldı: ${ne}.`);
 }
 
 export function yasayanOlay(masa, o, kendi) {

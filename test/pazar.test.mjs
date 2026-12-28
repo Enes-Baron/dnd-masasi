@@ -180,3 +180,43 @@ test('belirsiz aday reddedilir; stok, altın ve sürüm 2 aynı', async () => {
   assert.match((await ustaSatar('dk3', { mal: 'Kılıç' })).gunluk, /bunu satmıyor/);
   assert.ok(!(await ustaSatar('dk3', { surum: 2 })).aldi);
 });
+
+// Sahte usta satin_al yerine altin + esya yazar
+async function kestirme({ altin = -4, adet = 1, stok = 3, para = 20, surum, eylem, ek = [] } = {}) {
+  const { m, k, y, d, q, p } = kur();
+  if (surum) k.surum = surum;
+  d.mal = [{ ad: 'Tek eldiven', tur: 'diger', fiyat: 4, adet: stok }];
+  y.dukkanlar = [d]; k.usta = { id: 'sahte', model: 'x' }; p.altin = para;
+  const olaylar = [...(altin ? [{ tur: 'altin', kim: p.id, miktar: altin }] : []), { tur: 'esya', kim: p.id, ad: 'Tek Eldiven', adet }, ...ek];
+  m.sor = async () => JSON.stringify({ karar: 'oldu', anlati: 'Satıcı uzatır.', olaylar });
+  const n = k.gunluk.at(-1).n, soz = eylem ?? `${ekle(q.ad.split(' ')[0], 'den')} 1 altına tek eldiven almak istiyorum`;
+  await m.ustayaSor({ oyuncu: p, eylem: soz, metin: soz });
+  return { m, p, d, para: p.altin, stok: d.mal[0].adet, eldiven: p.esya.filter((e) => /eldiven/i.test(e)).length, gunluk: k.gunluk.filter((g) => g.n > n).map((g) => g.metin).join('\n') };
+}
+
+test('ustanın altin + esya kestirmesi satışa çevrilir: stok düşer, fiyat oyunun', async () => {
+  const sonuc = (r) => [r.para, r.stok, r.eldiven];
+  assert.deepEqual(sonuc(await kestirme()), [16, 2, 1]);
+  assert.deepEqual(sonuc(await kestirme({ altin: -1 })), [19, 2, 1]);       // pazarlık
+  assert.deepEqual(sonuc(await kestirme({ altin: 0 })), [20, 2, 1]);        // hediye
+  assert.deepEqual(sonuc(await kestirme({ altin: -8, adet: 2 })), [12, 1, 2]);
+  assert.deepEqual(sonuc(await kestirme({ altin: -2, adet: 2 })), [18, 1, 2]);
+  const fakir = await kestirme({ para: 2 });
+  assert.deepEqual(sonuc(fakir), [2, 3, 0]); assert.match(fakir.gunluk, /parası yetmiyor/);
+  assert.deepEqual(sonuc(await kestirme({ eylem: 'Eldivene bakarım' })), [16, 3, 1]);       // alışveriş değil
+  assert.deepEqual(sonuc(await kestirme({ surum: 2 })), [16, 3, 1]);
+  const rusvet = await kestirme({ ek: [{ tur: 'altin', miktar: -3 }] });
+  assert.deepEqual(sonuc(rusvet), [13, 2, 1]);
+});
+
+test('turda iki alıcı karışmaz', async () => {
+  const { m, k, y, d, q, p } = kur();
+  const p2 = m.oyuncu(m.karakterEkle({ ...form, ad: 'Cem' }, 't').id);
+  d.mal = [{ ad: 'Tek eldiven', tur: 'diger', fiyat: 4, adet: 3 }]; y.dukkanlar = [d]; k.usta = { id: 'sahte', model: 'x' }; p.altin = p2.altin = 20;
+  m.sor = async () => JSON.stringify({ karar: 'oldu', anlati: 'Satıcı uzatır.', olaylar: [{ tur: 'altin', kim: p2.id, miktar: -4 }, { tur: 'esya', kim: p2.id, ad: 'eldiven' }, { tur: 'altin', kim: p.id, miktar: -4 }, { tur: 'esya', kim: p.id, ad: 'Tuz kesesi' }] });
+  const al = `${ekle(q.ad.split(' ')[0], 'den')} tek eldiven almak istiyorum`;
+  const hamleler = [{ oyuncu: p, eylem: 'etrafa bakarım', soz: '' }, { oyuncu: p2, eylem: al, soz: '' }];
+  await m.ustayaSor({ oyuncu: p, eylem: hamleler.map((h) => h.eylem).join(' '), hamleler, metin: 'x' });
+  assert.deepEqual([p.altin, p2.altin, d.mal[0].adet], [16, 16, 2]);
+  assert.ok(p.esya.includes('Tuz kesesi') && p2.esya.includes('Tek eldiven') && !p.esya.includes('Tek eldiven'));
+});

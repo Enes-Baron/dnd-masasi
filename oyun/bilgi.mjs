@@ -6,7 +6,7 @@ import { ekle, buyukHarf } from './dil.mjs';
 import { sozcukler, katla, HIRSIZLIK } from './niyet.mjs';
 import { rutinde } from './kasaba.mjs';
 import { ADLAR, DUKKANLAR } from './parcalar.mjs';
-import { halk, yasarMi, fiyatBul, soylentiEkle } from './yasayan.mjs';
+import { halk, yasarMi, fiyatBul, soylentiEkle, SATIS } from './yasayan.mjs';
 
 const SINIR = 2800;
 const IS_ADI = { terzi: 'terzi', sarac: 'saraç', marangoz: 'marangoz', nalbant: 'nalbant', kuyumcu: 'kuyumcu', mumcu: 'mumcu', kasap: 'kasap', muhtar: 'muhtar' };
@@ -28,17 +28,29 @@ export function yakinYerler(m, n = 5) {
 // ---- oyuncu söylenti sorduysa: istemde hatırlat, usta olayı yine yazmazsa replikten kaydet ----
 const ACIK_AZ = 3;
 const acikSayisi = (k) => (k.soylentiler ?? []).filter((s) => s.durum !== 'bitti').length;
+const IZ_SUR = /(?<![a-z])iz(i|ini|inin|ine|inden|ler|leri|lerini)?(?![a-z])|incele|arastir|pesin[ed]|taki[pb]|kovala|sorustur/;
+// bilinen bir söylentiden söz etmek yenisini istemek değildir
+const BILINEN_SOZ = /(duydugum(uz)?|bahsettigi(n|niz)?|anlattigi(n|niz)?|soyledigi(n|niz)?|(?<![a-z])(o|su|bu)) (\w+ ){0,2}?(soylenti|hikaye|dedikodu|rivayet|efsane)|(soylenti|hikaye|dedikodu|rivayet|efsane)(nin|nun|sinin) (asli|izi|pesi|dogru)/;
+const YENISI = /(yeni|baska)( bir)?( tuhaf| garip)? (soylenti|hikaye|dedikodu|rivayet|efsane)|(soylenti|hikaye|dedikodu|rivayet|efsane)(ler|lar)? (var mi|duydun)|ne(ler)? duydun|anlatsana/;
+const sozleri = (is) => [is.eylem, is.soz, ...(is.hamleler ?? []).flatMap((h) => [h.eylem, h.soz])];
 export function soylentiSorar(is) {
   if (is.tip === 'varis') return false;
-  return [is.eylem, is.soz, ...(is.hamleler ?? []).flatMap((h) => [h.eylem, h.soz])].some((x) => {
-    const t = katla(x);
-    if (/ne var ne yok|ne(ler)? duy(dun|uyor)|neler (oluyor|donuyor|konusuluyor|anlatiliyor)|(tuhaf|garip|acayip) (bir )?(sey|olay)(ler)?.*(duydu|oldu mu|var mi|oluyor mu)/.test(t)) return true;
-    return /soylenti|hikaye|dedikodu|rivayet|efsane/.test(t) && /sor|dinle|duy|ogren|merak|var mi|anlatsana|anlatir mi|anlatin|arastir|\?/.test(t);
+  return sozleri(is).flatMap((x) => katla(x).split(/(?<=[.!?;])|\bsonra\b|\bardindan\b/)).some((t) => {
+    if ((IZ_SUR.test(t) || BILINEN_SOZ.test(t)) && !YENISI.test(t)) return false;
+    if (/ne var ne yok|ne(ler)? duy(dun|uyor)|ne(ler)? duydugunu sor|neler (oluyor|donuyor|konusuluyor|anlatiliyor)|(tuhaf|garip|acayip) (bir )?(sey|olay)(ler)?.*(duydu|oldu mu|var mi|oluyor mu)/.test(t)) return true;
+    return /soylenti|hikaye|dedikodu|rivayet|efsane/.test(t) && /sor|dinle|duy|ogren|merak|var mi|anlatsana|anlatir mi|anlatin|\?/.test(t);
   });
 }
 export function soylentiIstegi(m, is) {
   if (!yasarMi(m.kayit) || !soylentiSorar(is) || acikSayisi(m.kayit) >= ACIK_AZ) return '';
   return `OYUNCU SÖYLENTİ SORUYOR: biri anlatsın ve bu cevapta bir "soylenti" olayı yaz. "hedef" şu id'lerden biri: ${yakinYerler(m, 3).map((n) => `${n.id} (${n.ad})`).join('; ')}`;
+}
+// Grup açık bir söylentinin yerinde iz sürüyorsa o tura özel hatırlatma; aslı "BURAYI ANLATAN SÖYLENTİ" bölümünde durur
+export function izIstegi(m, is) {
+  if (!yasarMi(m.kayit) || is.tip === 'varis' || soylentiSorar(is)) return '';
+  const suruyor = sozleri(is).some((x) => { const t = katla(x); return IZ_SUR.test(t) || /soylenti|hikaye|rivayet|efsane|aslini|(?<![a-z])ar(a|i)(rim|riz|yorum|yoruz)(?![a-z])/.test(t); });
+  const l = suruyor ? buraya(m, m.yer()).slice(-2) : [];
+  return l.length ? `İZ SÜRÜLÜYOR (${l.map((s) => s.id).join(', ')}): izi ve aslı bu yerde. Aslı ortaya çıkarsa aynı cevapta "soylenti_bitti" yaz; yeni söylenti açma.` : '';
 }
 // Ad, Türkçe ekle de geçebilir: "Kulesi'nde", "Kulesinde"
 const adYeri = (metin, ad) => metin.search(new RegExp(`(?<![a-z0-9])${katla(ad).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:n?[dt][ae](?:n|ki)?|n?[ae]|y[aeiu]|n?[iu]n)?(?![a-z0-9])`));
@@ -112,6 +124,7 @@ export const YASAYAN_KURAL = `YAŞAYAN HALK ("GİZLİ BİLGİ" bölümüne göre
 - Yalnız GÖZ ÖNÜNDE olanlar konuşur; UZAKTAKİ ancak anılır (sahneye gelecekse aynı adla "kisi_ekle" yaz).
 - "tavir"da "kisi" kasabalının id'sidir (oyuncununki değil); adının yanındaki [id ...] ile eşleştir.
 - Söylenti: konuşma yaklaşınca bir kişinin ağzından uydur; her tur değil, açık söylenti 3'ü geçtiyse hiç. Yeni tuhaf olay ya da gizem anlatan olursa aynı cevapta "soylenti" olayını yaz; olaysız söylenti anlatılmaz. "gercek": adlı birinin sakladığı iş, zarar gören ya da çıkar sağlayan biri, orada bulunacak somut iz ya da seçim; "yankıydı, rüzgârdı, yanlıştı" yasak. Örnek: "Hancı Suna kilerde kaçak tuz saklıyor; eşikteki beyaz izi gören tahsildar sus payı alıyor." Söz çarpıtabilir. Fare, kayıp koyun gibi bayat iş yok.
+- Oyuncu bir söylentinin aslını öğrendiyse aynı cevapta "soylenti_bitti" yaz.
 - Replikteki sözü anlatıda tırnakla tekrarlama.
 - Alışverişte satin_al yaz; fiyatı oyun keser, ayrıca "altin" ya da "esya" yazma.
 Ek olaylar: {"tur":"soylenti","metin":"duyulan söz","gercek":"işin aslı","hedef":"<listedeki yer id>","anlatan":"<kişi id>"}  {"tur":"soylenti_bitti","id":"<söylenti id>"}  {"tur":"sir_acildi","id":"<sır id>"}  {"tur":"dert_bitti","id":"<dert id>"}  {"tur":"satin_al","kim":"<oyuncu id>","dukkan":"<dükkân id>","mal":"mal adı"}`;
@@ -220,6 +233,28 @@ export function alisveris(m, eylem) {
     return { anilan: d, bulunan: null };
   }
   return { anilan, bulunan };
+}
+
+// Usta satin_al yerine "esya" (ve eksi "altin") yazarsa satışa çevrilir: stok düşer, fiyatı oyun keser.
+// Usta altın kesmediyse ya da başka tutar yazdıysa (pazarlık, hediye) onun altını geçerli kalır.
+export function satisDuzelt(m, olaylar, hamleler, kendi) {
+  let ol = olaylar;
+  for (const h of hamleler) {
+    const p = h.oyuncu; if (!p || h.kesin) continue;
+    const bulunan = [h.eylem, h.soz].map((x) => x && alisveris(m, x)?.bulunan).find(Boolean);
+    if (!bulunan || !m.yer().kisiler.some((q) => q.id === bulunan.d.sahip)) continue;
+    const { d, mal } = bulunan, onun = (o) => (o?.kim ? o.kim === p.id : p === kendi);
+    if (ol.some((o) => o?.tur === 'satin_al' && onun(o))) continue;
+    const adlar = sozcukler(mal.ad);
+    const verilen = ol.filter((o) => { const w = sozcukler(o?.ad ?? ''); return o?.tur === 'esya' && onun(o) && !(+o.adet < 0) && w.length && malEslesir(mal, [w.at(-1)]) && w.slice(0, -1).every((x) => x === 'bir' || adlar.includes(x)); });
+    if (!verilen.length) continue;
+    const adet = Math.min(24, verilen.reduce((n, o) => n + Math.max(1, Math.round(+o.adet) || 1), 0)), tutar = fiyatBul(m.kayit, mal) * adet;
+    const odenen = ol.filter((o) => o?.tur === 'altin' && onun(o) && +o.miktar < 0), tam = odenen.find((o) => -o.miktar === tutar);
+    const kesilen = tam ? [tam] : odenen.reduce((n, o) => n - o.miktar, 0) === tutar ? odenen : [];
+    const satis = { tur: 'satin_al', kim: p.id, dukkan: d.id, mal: mal.ad, [SATIS]: { adet, odendi: !kesilen.length } };
+    ol = ol.flatMap((o) => (o === verilen[0] ? [satis] : verilen.includes(o) || kesilen.includes(o) ? [] : [o]));
+  }
+  return ol;
 }
 
 // Alışveriş cümlesinde zar istememesi gereken sözler (mal adı, "bana ver") ayıklanır; alışveriş değilse null.

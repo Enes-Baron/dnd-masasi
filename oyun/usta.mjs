@@ -7,7 +7,7 @@ import { niyetOku, riskOku, katla, PARASIZ, APARMA } from './niyet.mjs';
 import { ilgiliAnilar } from './hafiza.mjs';
 import { grupHazirla, grupBilgi } from './dunya.mjs';
 import { yasarMi } from './yasayan.mjs';
-import { ustaBilgisi, YASAYAN_KURAL, soylentiUydur, satinAl, sirBul, ipucuSoz, derttenKonus, varisIzi, duzelt, niyetMetni, biliniyor, yeniBilgi, adGeciyor, soylentiIstegi } from './bilgi.mjs';
+import { ustaBilgisi, YASAYAN_KURAL, soylentiUydur, satinAl, sirBul, ipucuSoz, derttenKonus, varisIzi, duzelt, niyetMetni, biliniyor, yeniBilgi, adGeciyor, soylentiIstegi, izIstegi } from './bilgi.mjs';
 import { bolgeler } from '../web/ortak/bolge.mjs';
 
 export const tavirSoz = (t) => (t <= -60 ? 'can düşmanı' : t <= -25 ? 'düşmanca' : t < -8 ? 'soğuk' : t < 20 ? 'mesafeli' : t < 50 ? 'sıcak' : 'sadık dost');
@@ -126,6 +126,7 @@ export function istemKur(m, is) {
   const ek = [
     sonuc && `SONUÇ SINIFI: ${sonuc}`,
     soylentiIstegi(m, i),
+    izIstegi(m, i),
     olay && `Şimdi kendiliğinden şu olsun, sahneye doğalca kat: ${olay}`,
     acilis.length && `Anlatıya bunlarla başlama: ${acilis.map((a) => `"${a}"`).join(', ')}`,
   ].filter(Boolean).join('\n');

@@ -138,3 +138,48 @@ test('anlatıda tırnakla tekrar edilen replik çıkar, yarım kalacak cümle ve
     }
   }
 });
+
+test('iz sürmek söylenti sormak değildir, gerçek sorular sayılır', () => {
+  const olumlu = [SORU, 'ne duydun?', 'Yeni bir söylenti var mı?', 'Hancıya neler duyduğunu sorarım', 'Buralarda garip bir şey oldu mu?', 'Dedikodu dinlerim', 'Başka bir hikâye anlatsana',
+    'Anlattığın hikâye dışında yeni bir söylenti var mı?', 'Meyhanede ne var ne yok bir bakarım', 'Yaşlılardan eski efsaneleri dinlerim', 'Tuhaf hikâyeleri sorarım, sonra etrafı incelerim', 'Rivayet duymak isterim'];
+  const olumsuz = ['Duyduğumuz söylentinin izini ararım, etrafı dikkatle incelerim', 'Bahsettiğin söylentiyi araştırırım', 'Söylentinin peşine düşeriz', 'O söylentiyi takip ederim', 'Duyduğumuz hikâyenin izini sürerim',
+    'Hikâyedeki izleri incelerim, ne duyduysam doğru mu bakarım', 'Söylenti hakkında soruşturma yaparım', 'Anlattığın dedikodu doğru mu diye kuyuya bakarım', 'Söylentinin aslını öğrenmek için mahzene inerim',
+    'Duyduğumuz tuhaf olayın peşinden giderim, ne oldu mu bakarım', 'Rivayetteki taşı araştırırım', 'Bu söylentiyi muhtara sorarım'];
+  for (const eylem of olumlu) assert.ok(soylentiSorar({ eylem }), eylem);
+  for (const eylem of olumsuz) assert.ok(!soylentiSorar({ eylem }), eylem);
+});
+
+test('hedefte iz sürülürken o tura özel satır çıkar; aslı yalnız ustaya gider, soylenti_bitti bitirir', async () => {
+  const IZ = 'Duyduğumuz söylentinin izini ararım, etrafı dikkatle incelerim';
+  for (const surum of [undefined, 2]) {
+    const { m, k, sor, liste } = kur(surum);
+    k.soylentiler = [{ id: 'sabc', metin: 'Kuyuda ses var', gercek: 'MUHTAR_TUZ_SAKLIYOR', hedef: k.konum, gun: 1, durum: 'yerlesti', kim: [] }];
+    const istem = istemKur(m, { metin: 'x', eylem: IZ });
+    if (surum) { assert.doesNotMatch(istem, /İZ SÜRÜLÜYOR|soylenti_bitti" yaz/); continue; }
+    assert.match(istem, /İZ SÜRÜLÜYOR \(sabc\).*soylenti_bitti/);
+    assert.match(istem, /aslını öğrendiyse aynı cevapta "soylenti_bitti"/);
+    assert.match(istem, /ASLI: MUHTAR_TUZ_SAKLIYOR/);
+    assert.doesNotMatch(istem, /SÖYLENTİ SORUYOR/);
+    assert.doesNotMatch(istemKur(m, { metin: 'x', eylem: 'uyurum' }), /İZ SÜRÜLÜYOR/);
+    await sor({ olaylar: [{ tur: 'soylenti_bitti', id: 'sabc' }] }, IZ);
+    assert.equal(liste()[0].durum, 'bitti');
+    assert.doesNotMatch(istemKur(m, { metin: 'x', eylem: IZ }), /İZ SÜRÜLÜYOR/);
+    assert.doesNotMatch(JSON.stringify(m.gorunum()), /MUHTAR_TUZ/);
+  }
+});
+
+test('başka yerin halkı burada konuşamaz; adaş, yabancı, kisi_ekle ve sürüm 2 aynı', async () => {
+  for (const surum of [undefined, 2]) {
+    const { m, k, y, yakin, sor } = kur(surum), ev = k.konum;
+    k.konum = yakin[0].id; const orasi = m.yer(); k.konum = ev;
+    const kisi = (id, ad) => ({ ...structuredClone(y.kisiler[0]), id, ad });
+    const burada = kisi('bur1', 'Vasıf Burali');
+    y.kisiler.push(burada);
+    orasi.kisiler = [kisi('or1', 'Vasıf Orali'), kisi('or2', 'Zebercet Uzun')]; orasi.uzakta = [kisi('or3', 'Cabbar Kısa')]; orasi.dusmanlar = [];
+    const konusan = (l) => l.filter((g) => g.tur === 'replik').map((g) => g.kim);
+    const de2 = (...kimler) => ({ replikler: kimler.map((kim) => ({ kim, soz: 'Buradayım.' })) });
+    const hepsi = ['Vasıf Orali', 'Zebercet', 'or3', 'Vasıf', 'Vasıf Burali', 'Gezgin Yolcu'];
+    assert.deepEqual(konusan(await sor(de2(...hepsi), 'bakarım')), surum ? hepsi : ['Vasıf', 'Vasıf Burali', 'Gezgin Yolcu']);
+    assert.deepEqual(konusan(await sor({ ...de2('Zebercet Uzun'), olaylar: [{ tur: 'kisi_ekle', ad: 'Zebercet Uzun', rol: 'koylu' }] }, 'bakarım')), ['Zebercet Uzun']);
+  }
+});
