@@ -1,13 +1,13 @@
 // Oyun ekranı: bağlantı, günlük, eylem, bilgi kartı, davet.
 import { sahneKur, RENKLER } from './sahne.js';
 import { karakterFormu } from './karakter.js';
-import { haritaAc } from './harita.js';
+import { haritaAc, haritaYenile, haritaAcikMi } from './harita.js';
 import { $, el, koy, uyar, api, kimlik, sakla, kutuAc, isaretli } from './arac.js';
 import { IRKLAR, SINIFLAR, NITELIKLER, BUYULER, ROLLER, YARATIKLAR, mod } from './ortak/katalog.mjs';
 
 const bul = (l, id) => l.find((q) => q.id === id), kucuk = (s) => s.toLocaleLowerCase('tr');
 const SAAT = (s) => (s < 5 ? 'gece yarısı' : s < 8 ? 'şafak' : s < 12 ? 'sabah' : s < 17 ? 'öğleden sonra' : s < 20 ? 'gün batımı' : 'gece');
-let d = null, benim = [], yok = [], ev = false, ws = null, kod = null, secili = null, hedef = null, kartId = null, form = null, sonN = -1, dostSec = null, tekrar = 0, baglanti = true, kurulan = null;
+let sonYazi = '', d = null, benim = [], yok = [], ev = false, ws = null, kod = null, secili = null, hedef = null, kartId = null, form = null, sonN = -1, dostSec = null, tekrar = 0, baglanti = true, kurulan = null;
 const perde = $('#perde'), oynanan = () => [...benim, ...(ev ? yok.filter((id) => !benim.includes(id)) : [])], yolla = (o) => { if (ws?.readyState === 1) { ws.send(JSON.stringify(o)); if (['eylem', 'hamle', 'zar', 'git', 'dinlen'].includes(o.t)) $('#eylem').classList.add('bekle'); } else uyar('Masayla bağlantı koptu, yeniden bağlanıyor.'); };
 
 const S = await sahneKur($('#sahne'), { tiklandi: figureTikla });
@@ -16,7 +16,7 @@ const etiketler = new Map(), sayilar = []; let zarBilgi = null;
 {
   let on = performance.now(), n = 0, sure = 0; const taban = 1;
   requestAnimationFrame(function kare(t) {
-    requestAnimationFrame(kare); const dt = Math.min(.1, (t - on) / 1000); on = t; S.kare(t, dt); etiketKoy(t);
+    requestAnimationFrame(kare); const dt = Math.min(.1, (t - on) / 1000); on = t; if (!haritaAcikMi()) { S.kare(t, dt); etiketKoy(t); }
     if (dt < .1) { n++; sure += dt; } if (sure > 3) { const fps = n / sure, k = S.kalite(); if (fps < 40 && k > .75) S.kalite(Math.max(.75, k - .125)); n = sure = 0; } window.__fps = n / (sure || 1);
   });
 }
@@ -30,10 +30,10 @@ function etiketKoy(t) {
   const z = $('#zarsonuc'); if (zarBilgi) { const k = S.zarEkran(); if (k?.durdu) { z.style.opacity = 1; z.style.transform = `translate(${k.x}px, ${k.y - 66}px) translate(-50%, -100%)`; } else if (!k && t - zarBilgi > 700) { z.style.opacity = 0; zarBilgi = null; } }
 }
 function etiketGuncelle() {
-  const var_ = new Set(), yap = (id, ad, sinif, oran) => { var_.add(id); let e = etiketler.get(id); if (!e) { e = el('div', {}, el('span'), oran !== null && el('i', {}, el('b'))); etiketler.set(id, e); $('#etiketler').append(e); } e.className = 'etiket ' + sinif; e.firstChild.textContent = ad; const b = e.querySelector('b'); if (b && oran !== null) b.style.width = Math.max(0, oran * 100) + '%'; };
+  const var_ = new Set(), yap = (id, ad, sinif, oran) => { var_.add(id); let e = etiketler.get(id); if (e && !!e.querySelector('b') !== (oran !== null)) { e.remove(); e = null; } if (!e) { e = el('div', {}, el('span'), oran !== null && el('i', {}, el('b'))); etiketler.set(id, e); $('#etiketler').append(e); } e.className = 'etiket ' + sinif; e.firstChild.textContent = ad; const b = e.querySelector('b'); if (b && oran !== null) b.style.width = Math.max(0, oran * 100) + '%'; };
   d.oyuncular.forEach((p, i) => { yap(p.id, p.ad, 'o' + (yok.includes(p.id) ? ' yok' : ''), p.can / p.azami); etiketler.get(p.id).firstChild.style.color = RENKLER[i % 6]; });
-  for (const q of d.yer.kisiler) yap(q.id, q.ad, 'k', null); for (const q of d.yer.dusmanlar) yap(q.id, q.ad, 'd' + (d.savas && hedef === q.id ? ' hedef' : ''), q.can / q.azami);
-  for (const [id, e] of etiketler) if (!var_.has(id) || (!e.querySelector('b') && d.yer.dusmanlar.some((q) => q.id === id))) { e.remove(); etiketler.delete(id); if (var_.has(id)) { const q = bul(d.yer.dusmanlar, id); yap(id, q.ad, 'd', q.can / q.azami); } }
+  for (const q of d.yer.kisiler) yap(q.id, q.ad, 'k', null); for (const q of d.yer.oluler) yap(q.id, `${q.ad}, ölü`, 'c', null); for (const q of d.yer.dusmanlar) yap(q.id, q.ad, 'd' + (d.savas && hedef === q.id ? ' hedef' : ''), q.can / q.azami);
+  for (const [id, e] of etiketler) if (!var_.has(id)) { e.remove(); etiketler.delete(id); }
 }
 const sayiAt = (id, metin, renk) => { const e = el('.sayi', { stil: { color: renk, opacity: 0 } }, metin); $('#etiketler').append(e); sayilar.push({ id, e, t0: performance.now() + sayilar.filter((q) => q.id === id).length * 260 }); };
 function olay(o) {
@@ -49,7 +49,7 @@ function baglan() {
   ws.onopen = () => { if (tekrar) uyar('Masaya geri bağlandın.', true); tekrar = 0; ws.send(JSON.stringify({ t: 'gir', kod, sahip, ev: sakla('ev-' + kod) ?? '' })); };
   ws.onmessage = (m) => {
     const o = JSON.parse(m.data); if (o.t === 'durum' || o.t === 'hata') $('#eylem').classList.remove('bekle');
-    if (o.t === 'durum') { ({ d, benim, yok, ev } = o); durumGeldi(); } else if (o.t === 'olay') olay(o); else if (o.t === 'hata') { uyar(o.metin); if (d && basladi()) { cizilen = ''; eylemCiz(); } } else if (o.t === 'oturdu') { secili = o.id; form?.kapat(); form = null; bekleme(); } else if (o.t === 'yokmasa') { baglanti = false; ws.close(); uyar('Böyle bir masa yok. Bağlantı eksik kopyalanmış olabilir.'); acilis(); }
+    if (o.t === 'durum') { ({ d, benim, yok, ev } = o); if (d.mesgul) sonYazi = ''; durumGeldi(); haritaYenile(d); } else if (o.t === 'olay') olay(o); else if (o.t === 'hata') { uyar(o.metin); if (sonYazi) { taslak = sonYazi; sonYazi = ''; } if (d && basladi()) { cizilen = ''; eylemCiz(); } } else if (o.t === 'oturdu') { secili = o.id; form?.kapat(); form = null; bekleme(); } else if (o.t === 'yokmasa') { baglanti = false; ws.close(); uyar('Böyle bir masa yok. Bağlantı eksik kopyalanmış olabilir.'); acilis(); }
   };
   ws.onclose = () => { if (!baglanti) return; tekrar++; if (tekrar === 1) uyar('Masayla bağlantı koptu, yeniden bağlanıyor.'); setTimeout(baglan, Math.min(8000, 700 * tekrar)); };
 }
@@ -101,10 +101,12 @@ function ustCiz() {
   koy($('#dugmeler'), el('button', { onclick: () => haritaAc(d, { benimVar: !!secili, git: (yer) => yolla({ t: 'git', pid: secili, yer }) }) }, 'Harita'), l.length > 0 && el('button', { disabled: !sakin, onclick: () => yolla({ t: 'dinlen', pid: secili }) }, 'Uyu'), d.oyuncular.length < 6 && el('button', { onclick: formAc }, 'Karakter ekle'), ev && el('button', { onclick: davetAc }, 'Davet'), ev && el('button', { onclick: ustaAc }, 'Usta'));
   koy($('#sira'), d.savas ? d.savas.sira.map((q, i) => { const k = q.tip === 'o' ? bul(d.oyuncular, q.id) : bul(d.yer.dusmanlar, q.id); return k && el('li', { className: q.tip + (i === d.savas.i ? ' simdi' : '') }, k.ad); }) : []);
 }
+// Okuyan yukarı çıkmadıysa kayıt hep son satırda durur; ekran dönse de, boyu değişse de
+let dipte = true; { const k = $('#satirlar'); k.addEventListener('scroll', () => { dipte = k.scrollHeight - k.scrollTop - k.clientHeight < 90; }); new ResizeObserver(() => { if (dipte) k.scrollTop = k.scrollHeight; }).observe(k); }
 function gunlukCiz() {
-  const k = $('#satirlar'), dip = k.scrollHeight - k.scrollTop - k.clientHeight < 90, yeni = d.gunluk.filter((q) => q.n > sonN); if (!yeni.length) return; const ilk = sonN < 0; let gun = k.dataset.gun;
+  const k = $('#satirlar'), yeni = d.gunluk.filter((q) => q.n > sonN); if (!yeni.length) return; const ilk = sonN < 0; let gun = k.dataset.gun;
   for (const q of yeni) { if (String(q.gun) !== gun) { gun = String(q.gun); k.append(el('.gun', {}, `${gun}. gün`)); } const i = d.oyuncular.findIndex((p) => p.ad === q.kim); k.append(q.tur === 'oyuncu' || (q.tur === 'zar' && q.kim) ? el('.' + q.tur, {}, el('b', { stil: { color: RENKLER[i] ?? '' } }, q.kim ?? ''), q.metin) : el('.' + q.tur, {}, q.metin)); }
-  k.dataset.gun = gun; sonN = yeni.at(-1).n; while (k.childElementCount > 260) k.firstChild.remove(); if (dip || ilk) k.scrollTop = k.scrollHeight;
+  k.dataset.gun = gun; sonN = yeni.at(-1).n; while (k.childElementCount > 260) k.firstChild.remove(); if (dipte || ilk) k.scrollTop = k.scrollHeight;
 }
 let taslak = '', cizilen = '';
 function eylemCiz() {
@@ -119,7 +121,7 @@ function eylemCiz() {
     else ust.push(d.yer.dusmanlar.length > 1 && el('.bilgi', {}, `Hedef: ${ad(hedef)}. Değiştirmek için düşmana tıkla.`), el('.dizi', {}, el('button', { onclick: hm('saldir') }, sn.silah[0], el('small', {}, `${sn.silah[1]} hasar`)), sn.buyu.map((b) => { const q = BUYULER[b]; return el('button', { disabled: p.mana < q.bedel, onclick: q.tur === 'sifa' && d.oyuncular.length > 1 ? () => { dostSec = b; eylemCiz(); } : hm('buyu', { buyu: b }) }, q.ad, el('small', {}, q.bedel ? `${q.zar}, ${q.bedel} büyü gücü` : q.zar)); }), p.esya.includes('Şifa iksiri') && el('button', { onclick: hm('iksir') }, 'İksir iç', el('small', {}, `${p.esya.filter((q) => q === 'Şifa iksiri').length} tane`)), el('button', { onclick: hm('savun') }, 'Savun', el('small', {}, 'zor vurulursun')), el('button', { onclick: hm('kac') }, 'Kaç', el('small', {}, 'hep birlikte'))));
   } else if (d.oneriler.length) ust.push(el('.dizi', {}, d.oneriler.slice(0, 4).map((o) => el('button', { onclick: () => { giris.value = taslak = o; giris.focus(); } }, o))));
   const giris = el('input', { value: taslak, maxLength: 400, placeholder: d.savas ? 'Ya da aklına geleni yaz' : `${p.ad} ne yapıyor?`, ariaLabel: 'Ne yapıyorsun', oninput: (e) => { taslak = e.target.value; } });
-  koy(k, ...ust, el('form', { autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); const m = giris.value.trim(); if (!m) return; taslak = ''; giris.value = ''; yolla({ t: 'eylem', pid: p.id, metin: m }); } }, l.length > 1 && !d.savas && el('select', { ariaLabel: 'Kim konuşuyor', onchange: (e) => { secili = e.target.value; eylemCiz(); } }, l.map((id) => el('option', { value: id, selected: id === secili }, ad(id)))), giris, el('button.ana', { type: 'submit' }, 'Yap')));
+  koy(k, ...ust, el('form', { autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); const m = giris.value.trim(); if (!m) return; taslak = ''; sonYazi = m; giris.value = ''; yolla({ t: 'eylem', pid: p.id, metin: m, hedef: (d.savas ? hedef : kartId) ?? '' }); } }, l.length > 1 && !d.savas && el('select', { ariaLabel: 'Kim konuşuyor', onchange: (e) => { secili = e.target.value; eylemCiz(); } }, l.map((id) => el('option', { value: id, selected: id === secili }, ad(id)))), giris, el('button.ana', { type: 'submit' }, 'Yap')));
   if (odak && innerWidth > 900 && !$('#kutu').open && !form) giris.focus({ preventScroll: true });
 }
 
@@ -130,7 +132,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && kartId) kartKapa(
 const cubuk = (ad, v, t, renk) => el('.cubuk', {}, el('div', {}, el('span', {}, ad), el('span', {}, `${v} / ${t}`)), el('i', {}, el('b', { stil: { width: Math.max(0, v / t * 100) + '%', background: renk } })));
 const tanim = (l) => { const v = l.filter(([, q]) => q); return v.length ? el('section', {}, el('dl', {}, v.flatMap(([a, q]) => [el('dt', {}, a), el('dd', {}, q)]))) : null; };
 function kartCiz() {
-  const k = $('#kart'), p = bul(d.oyuncular, kartId), q = bul(d.yer.kisiler, kartId), x = bul(d.yer.dusmanlar, kartId), kapa = el('button.yalin.kapa', { onclick: kartKapa, ariaLabel: 'Kartı kapat' }, '✕'); if (!p && !q && !x) return kartKapa(); const kay = k.scrollTop; k.className = 'acik';
+  const k = $('#kart'), p = bul(d.oyuncular, kartId), q = bul(d.yer.kisiler, kartId), x = bul(d.yer.dusmanlar, kartId), c = bul(d.yer.oluler, kartId), kapa = el('button.yalin.kapa', { onclick: kartKapa, ariaLabel: 'Kartı kapat' }, '✕'); if (!p && !q && !x && !c) return kartKapa(); const kay = k.scrollTop; k.className = 'acik';
   if (p) {
     const i = d.oyuncular.indexOf(p), say = p.esya.reduce((m, e) => m.set(e, (m.get(e) ?? 0) + 1), new Map());
     koy(k, kapa, el('h2', { stil: { color: RENKLER[i % 6] } }, p.ad), el('p', {}, `${bul(IRKLAR, p.irk).ad} ${kucuk(bul(SINIFLAR, p.sinif).ad)}, ${p.seviye}. seviye`), cubuk('Can', Math.max(0, p.can), p.azami, 'var(--yesil)'), p.azamiMana > 0 && cubuk('Büyü gücü', p.mana, p.azamiMana, 'var(--mavi)'), cubuk('Tecrübe', p.tp, p.esik, 'var(--pirinc)'),
@@ -138,6 +140,7 @@ function kartCiz() {
       el('section', {}, el('h3', {}, 'Yanındakiler'), el('ul.duz', {}, [...say].map(([e, n]) => el('li', {}, n > 1 ? `${e} (${n})` : e)))), p.hakkinda.length > 0 && el('section', {}, el('h3', {}, 'Dünyadaki yeri'), el('ul.duz', {}, p.hakkinda.map((h) => el('li', {}, h)))),
       tanim([['Görünüşü', p.gorunus], ['Geçmişi', p.gecmis], ['İstediği', p.amac], ['Korkusu', p.korku], ['Memleketi', p.memleket], ['Dostu', p.dost], ['Hasmı', p.hasim], ['Bağlı olduğu', p.grup]]), (ev || benim.includes(p.id)) && el('section', {}, el('button.yalin', { onclick: () => kutuAc(`${p.ad} masadan kalksın mı?`, el('.secenek', {}, el('p', {}, 'Karakter ve üstündekiler silinir, geri gelmez.'), el('.satir', {}, el('button', { onclick: () => { yolla({ t: 'cikar', pid: p.id }); $('#kutu').close(); kartKapa(); } }, 'Masadan kaldır'), el('button.ana', { onclick: () => $('#kutu').close() }, 'Kalsın')))) }, 'Masadan kaldır')));
   } else if (q) koy(k, kapa, el('h2', {}, q.ad), el('p', {}, bul(ROLLER, q.rol)?.ad ?? ''), tanim([['Size karşı', q.tavir], ['Huyu', q.huy ?? 'Henüz tanımıyorsunuz']]), q.hafiza.length > 0 && el('section', {}, el('h3', {}, 'Aklında kalanlar'), el('ul.duz', {}, q.hafiza.map((h) => el('li', {}, h)))));
+  else if (c) koy(k, kapa, el('h2', {}, c.ad), el('p', {}, `${bul(c.yaratik ? YARATIKLAR : ROLLER, c.yaratik ?? c.rol)?.ad ?? ''}, ölü`), tanim([['Öldüğü gün', `${c.gun}. gün`], ['Öldüren', c.kim], ['Nasıl', `"${c.nasil}"`]]));
   else { const y = x.yaratik && bul(YARATIKLAR, x.yaratik); koy(k, kapa, el('h2', {}, x.ad), el('p', {}, y ? `${y.ad}, tehdidi ${y.tehdit}` : bul(ROLLER, x.rol)?.ad ?? ''), cubuk('Can', Math.max(0, x.can), x.azami, 'var(--kirmizi)'), y?.soz && el('section', {}, y.soz)); }
   k.scrollTop = kay;
 }

@@ -12,4 +12,4 @@ let sayac; export function uyar(metin, iyi) { const u = $('#uyari'); u.textConte
 export async function api(yol, secenek) { const c = await fetch('/api/' + yol, secenek), v = await c.json(); if (!c.ok) throw new Error(v.hata ?? 'Olmadı.'); return v; }
 export const kimlik = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('');
 export const sakla = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
-export function kutuAc(baslik, ...ic) { const k = $('#kutu'); koy(k, el('.bas', {}, el('h2', {}, baslik), el('button.yalin', { onclick: () => k.close(), ariaLabel: 'Kapat' }, 'Kapat')), ...ic); if (!k.open) k.showModal(); return k; }
+export function kutuAc(baslik, ...ic) { const k = $('#kutu'); if (k.classList.contains('genis')) k.dispatchEvent(new Event('close')); koy(k, el('.bas', {}, el('h2', {}, baslik), el('button.yalin', { onclick: () => k.close(), ariaLabel: 'Kapat' }, 'Kapat')), ...ic); if (!k.open) k.showModal(); return k; }

@@ -1,10 +1,13 @@
-// Harita stil örnekleri için gerçek dünya üreticisinden örnek veri: node arac/haritaveri.mjs
+// Harita maketi için örnek veri (yeni masa ve çok gezilmiş masa): node arac/haritaveri.mjs → web/galeri/harita.json
 import { writeFile } from 'node:fs/promises';
-import { yerUret } from '../oyun/dunya.mjs';
-import { gurultu } from '../web/ortak/tohum.mjs';
-const T = '46236f07', d = [];
-for (let y = -8; y <= 8; y++) for (let x = -11; x <= 11; x++) {
-  const u = Math.hypot(x * .8, y) + gurultu('kesif', x / 2, y / 2) * 3.4, q = yerUret(T, x, y);
-  d.push({ x, y, ad: q.ad, tur: q.tur, biyom: q.zemin ?? q.biyom, bolge: q.bolge, kesif: u < 3.9 ? 2 : u < 6.6 ? 1 : 0 });
-}
-await writeFile(new URL('../web/galeri/harita.json', import.meta.url), JSON.stringify(d)); console.log(d.length, d.filter((q) => q.kesif).length);
+import { Masa } from '../oyun/masa.mjs';
+import { SINIFLAR, IRKLAR } from '../web/ortak/katalog.mjs';
+import { adim } from '../web/ortak/altigen.mjs';
+const kur = (ad, duraklar) => {
+  const m = new Masa(Masa.yeni({ tohum: ad }), { hiz: 0 }), nit = { guc: 13, cev: 14, day: 13, zek: 12, bil: 11, kar: 10 };
+  [['Kerem', 0, 0], ['Nil', 4, 1], ['Bora', 2, 2], ['Defne', 3, 5]].forEach(([a, s, i]) => m.karakterEkle({ ad: a, sinif: SINIFLAR[s].id, irk: IRKLAR[i].id, nitelik: nit, memleket: '', tohum: a }, 'x'));
+  let y = { x: 0, y: 0 }; for (const [hx, hy] of duraklar) while (y.x !== hx || y.y !== hy) { y = adim(y, { x: hx, y: hy }); const id = `${y.x},${y.y}`; m.kayit.konum = id; m.yer(); m.kesfet(id); }
+  return structuredClone(m.gorunum());
+};
+const v = { bas: kur('46236f07', []), yol: kur('46236f07', [[4, -3], [7, 2], [1, 5], [-5, 3], [-4, -3], [0, 0], [2, 1]]) };
+await writeFile(new URL('../web/galeri/harita.json', import.meta.url), JSON.stringify(v)); console.log(Object.entries(v).map(([a, d]) => `${a}: ${d.harita.length} kare`).join(', '));

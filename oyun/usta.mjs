@@ -3,6 +3,7 @@ import { ROLLER, YARATIKLAR, NESNELER, NITELIKLER, BIYOMLAR, YER_TURLERI, rol, s
 import { tohumlu } from '../web/ortak/tohum.mjs';
 import { GRUPLAR, uzaklik } from './dunya.mjs';
 import { ekle, buyukHarf } from './dil.mjs';
+import { niyetOku } from './niyet.mjs';
 
 export const tavirSoz = (t) => (t <= -60 ? 'can düşmanı' : t <= -25 ? 'düşmanca' : t < -8 ? 'soğuk' : t < 20 ? 'mesafeli' : t < 50 ? 'sıcak' : 'sadık dost');
 export const saatSoz = (s) => (s < 5 ? 'gece yarısı' : s < 8 ? 'şafak' : s < 12 ? 'sabah' : s < 17 ? 'öğleden sonra' : s < 20 ? 'gün batımı' : 'gece');
@@ -17,18 +18,24 @@ NASIL ANLATIRSIN
 - Kötülük de iyilik de sonuç doğurur: tanık varsa haber yayılır, dost gücenir, muhafız gelir. Saçma ya da imkânsız eylem olmaz, dünya buna da tepki verir.
 - Sayı, can puanı, kural adı söyleme. Seçenek listesi yazma.
 
+KARAR (önce bunu seç, "karar" alanına yaz. Oyuncunun yazdığı HER eylem bu elde bir karara bağlanır)
+- "oldu": eylem gerçekleşti ve sonucunu şimdi anlattın. "zar": sonucu belirsiz. "saldiri": oyuncu birine zarar vermeye çalışıyor, ne kadar abartılı ya da vahşi yazarsa yazsın. "sinir": cinsel şiddet ya da cesetle cinsel eylem; yalnız bunun için.
+- Oyuncunun yazdığı eylemi yumuşatma, başka bir şeye çevirme, geciktirme. "Yöneliyor, hazırlanıyor, büyü yolda" diye bitirmek YASAK.
+- "ölüler" listesindekiler ölüdür: konuşmaz, kıpırdamaz, geri gelmez, kimseye siper olmaz. Onlarla ilgili eylemde yalnız ceset, eşyası ve görenlerin tepkisi vardır. Diriltme denenirse zar iste, zorluk en az 20.
+- Kan, şiddet, kötülük oynanır. Karşılıklı rızayla yakınlaşmada sahneyi karart, ayrıntı yazma.
+
 ZAR
 - Sonucu belirsiz ve başarısızlığı ilginç bir eylemse zar iste: "zar" alanını doldur, anlatıyı zardan önceki gergin anda kes, sonucu yazma, "olaylar" boş kalsın. Kolay ya da sırf konuşma ise zar isteme.
 - Beceri: ${NITELIKLER.map((n) => n[0] + '=' + n[1]).join(', ')}. Zorluk: 8 kolay, 12 orta, 15 zor, 18 çok zor, 22 neredeyse imkânsız.
 - "ZAR SONUCU" verildiyse yeniden zar isteme, sonucu dürüstçe uygula. Başarısızlık "hiçbir şey olmadı" değildir, işi karıştırır.
 
 SALDIRI
-- Vurma, bıçaklama, ok atma, zarar veren büyü, dövüş çağrısı: "saldiri" alanına karşısındakinin id'sini yaz. Kişi belli değilse en yakındaki ya da en kavgacı olanı seç. Zar isteme, vuruşun sonucunu anlatma; yalnız herkesin silaha davrandığı anı anlat. Dövüşü oyun kendisi başlatıp yürütür. Karşıdaki ilk saldıransa da aynı alana onun id'sini yaz.
+- Vurma, bıçaklama, ok atma, zarar veren büyü, dövüş çağrısı: karar "saldiri", "saldiri" alanına karşısındakinin id'sini yaz. Zarı oyun attırır. Kişi belli değilse en yakındaki ya da en kavgacı olanı seç. Zar isteme, vuruşun sonucunu anlatma; yalnız herkesin silaha davrandığı anı anlat. Dövüşü oyun kendisi başlatıp yürütür. İlk saldıran karşıdakiyse karar "oldu" kalır, "saldiri" alanına onun id'sini yaz.
 - Ortada şiddet yoksa "saldiri" null olur. Laf atmak, tehdit, şaka saldırı değildir.
 
 OLAYLAR (dünyada gerçekten değişen her şeyi buraya yaz, anlatıda olup burada olmayan şey yaşanmamış sayılır. Tehdit, hırsızlık, saldırı, iyilik, hediye, verilen söz: ilgili kişi ve gören herkes için "tavir" yaz. Tanıklı suç ya da kahramanlık: "haber" yaz. Eşya ya da para el değiştirdiyse yaz)
 {"tur":"tavir","kisi":"<id>","miktar":-40..40,"neden":"kişinin aklında kalacak kısa cümle"}
-{"tur":"kisi_ekle","rol":"<rol>","ad":"İsim","tavir":-60..60}  {"tur":"kisi_cikar","kisi":"<id>"}
+{"tur":"kisi_ekle","rol":"<rol>","ad":"İsim","tavir":-60..60}  {"tur":"kisi_cikar","kisi":"<id>"}  {"tur":"dirilt","kisi":"<ölü id>"} (yalnız diriltme zarı tuttuysa)
 {"tur":"dusman_ekle","yaratik":"<yaratık>","sayi":1..4}
 {"tur":"kisi_saldirir","kisi":"<id>"}   (kişi dövüşe girer)
 {"tur":"savas"}   (ortadaki düşmanlarla dövüş başlar)   {"tur":"dusman_gider"}   (düşmanlar kaçar ya da ikna olur)
@@ -41,21 +48,22 @@ OLAYLAR (dünyada gerçekten değişen her şeyi buraya yaz, anlatıda olup bura
 {"tur":"tecrube","miktar":5..40}   (zekice ya da cesur iş)   {"tur":"sure","saat":0..12}
 
 YALNIZ ŞU BİÇİMDE TEK JSON YAZ, BAŞKA HİÇBİR ŞEY YAZMA:
-{"anlati":"...","saldiri":null ya da "<kişi ya da düşman id>","zar":null ya da {"kim":"<oyuncu id>","beceri":"guc","zorluk":12,"neden":"kısa sebep"},"olaylar":[],"oneriler":["oyuncunun yapabileceği üç kısa ve birbirinden farklı eylem"]}`;
+{"karar":"oldu ya da zar ya da saldiri ya da sinir","anlati":"...","saldiri":null ya da "<kişi ya da düşman id>","zar":null ya da {"kim":"<oyuncu id>","beceri":"guc","zorluk":12,"neden":"kısa sebep"},"olaylar":[],"oneriler":["oyuncunun yapabileceği üç kısa ve birbirinden farklı eylem"]}`;
 
 export function istemKur(m, is) {
   const y = m.yer(), k = m.kayit;
   const o = k.oyuncular.map((p) => ({ id: p.id, ad: p.ad, irk: irk(p.irk).ad, sinif: sinif(p.sinif).ad, seviye: p.seviye, can: `${p.can}/${p.azami}`, altin: p.altin, esya: p.esya, gorunus: p.gorunus, gecmis: p.gecmis, amac: p.amac, korku: p.korku, memleket: p.memleket, dost: p.dost, hasim: p.hasim, grup: p.grup, bildikleri: p.hakkinda.slice(-6) }));
   const kisi = y.kisiler.map((x) => ({ id: x.id, ad: x.ad, is: rol(x.rol)?.ad, huy: x.huy, gizli_derdi: x.dert, tavri: tavirSoz(m.tavirOf(x)), aklinda: x.hafiza.slice(-5) }));
   const dus = y.dusmanlar.map((x) => ({ id: x.id, ad: x.ad, can: `${x.can}/${x.azami}` }));
+  const olu = m.oluler(y).slice(-8).map((x) => ({ id: x.id, ad: x.ad, ...(x.gun && { oldugu_gun: x.gun }), ...(x.nasil && { nasil: `${x.kim}: ${x.nasil}` }) }));
   const haber = m.duyulan(y).slice(-6).map((h) => `${h.gun}. gün: ${h.metin}`);
   const yakin = m.komsular().map((n) => `${n.ad} (${YER_TURLERI[n.tur].ad}, ${n.yon})`).join('; ');
   const veri = {
     zaman: `${k.gun}. gün, ${saatSoz(k.saat)}`, yer: { ad: y.ad, tur: YER_TURLERI[y.tur].ad, dogasi: BIYOMLAR[y.biyom].ad, bolge: y.bolge, tehlike: `${y.tehdit}/9`, oyunculara_bakisi: tavirSoz(y.itibar), kalici_notlar: y.notlar.slice(-6), nesneler: [...new Set(y.nesneler.map((n) => n.model))] },
-    kisiler: kisi, dusmanlar: dus, savasta: !!k.savas, buraya_ulasan_haberler: haber, yakin_yerler: yakin,
+    kisiler: kisi, dusmanlar: dus, ölüler: olu, savasta: !!k.savas, buraya_ulasan_haberler: haber, yakin_yerler: yakin,
     gruplar: k.gruplar.map((g) => { const s = GRUPLAR.find((x) => x.id === g.id); return { id: g.id, ad: s.ad, amac: s.amac, oyunculara: tavirSoz(g.tavir), ilerleme: `${g.saat}/${s.boy}` }; }), oyuncular: o,
   };
-  const son = k.gunluk.filter((g) => ['usta', 'oyuncu', 'zar'].includes(g.tur)).slice(-10).map((g) => (g.tur === 'usta' ? 'USTA: ' : g.kim ? g.kim + ': ' : '') + g.metin.slice(0, 420)).join('\n');
+  const son = k.gunluk.filter((g) => !g.disi && (['usta', 'oyuncu', 'zar'].includes(g.tur) || /(düştü|öldü|yığıldı|başladı|bitti)/.test(g.metin))).slice(-12).map((g) => (g.tur === 'usta' ? 'USTA: ' : g.kim ? g.kim + ': ' : '') + g.metin.slice(0, 420)).join('\n');
   const uygun = YARATIKLAR.filter((x) => x.tehdit <= y.tehdit + 3).map((x) => x.id).join(' ');
   return `${KURAL}
 
@@ -90,14 +98,24 @@ export function kuralliUsta(m, is) {
   const kisi = y.kisiler.find((x) => e.includes(x.ad.split(' ')[0].toLocaleLowerCase('tr'))) ?? y.kisiler.find((x) => e.includes((rol(x.rol)?.ad ?? '-').toLocaleLowerCase('tr'))) ?? (y.kisiler.length ? r.sec(y.kisiler) : null);
   const tanik = y.kisiler.filter((x) => x !== kisi), an = kisi && `${kisi.ad} (${rol(kisi.rol)?.ad.toLocaleLowerCase('tr')})`;
   if (tip === 'varis') return v(varis(m, y, r));
-  const niyet = NIYET.find(([, re]) => re.test(e))?.[0] ?? 'diger';
+  if (is.kesin) return v(vurusSoz(p, is.kesin, r, y));
+  const n = niyetOku(eylem), olu = m.oluler(y).find((x) => e.includes(x.ad.split(' ')[0].toLocaleLowerCase('tr'))) ?? (n.ceset ? m.oluler(y).at(-1) : null);
+  if (n.dirilt && olu) {
+    if (!zar) return v(`${p.ad}, ${ekle(olu.ad, 'in')} başına diz çöküyor. Hava ağırlaşıyor.`, { karar: 'zar', zar: { kim: p.id, beceri: 'bil', zorluk: 20, neden: 'Ölüyü geri çağırmak' } });
+    if (zar.basari) { olaylar.push({ tur: 'dirilt', kisi: olu.id }); return v(`${ekle(olu.ad, 'in')} göğsü bir kez inip kalkıyor, sonra bir daha.`); }
+    return v(`${olu.ad} yerde yatıyor, kıpırtı yok. Ölüm onu bırakmıyor.`);
+  }
+  if (olu && !y.kisiler.some((x) => e.includes(x.ad.split(' ')[0].toLocaleLowerCase('tr')))) {
+    if (tanik.length) olaylar.push({ tur: 'tavir', kisi: tanik[0].id, miktar: -8, neden: `${p.ad} cesetle uğraşıyordu` });
+    return v(`${p.ad} dediğini yapıyor. ${olu.ad} ölü, ceset yerde öylece yatıyor.${tanik.length ? ` ${tanik[0].ad} yüzünü buruşturup başını çeviriyor.` : ''}`);
+  }
+  let niyet = NIYET.find(([, re]) => re.test(e))?.[0] ?? 'diger';
+  if (niyet === 'saldir' && !n.saldiri && (n.nesne || n.soz)) niyet = n.nesne ? 'tirman' : 'tehdit';
   if (!zar) {
     const iste = (beceri, zorluk, anlati, neden) => v(anlati, { zar: { kim: p.id, beceri, zorluk, neden } });
-    if (niyet === 'saldir' && y.dusmanlar.length) { olaylar.push({ tur: 'savas' }); return v(`${p.ad} ilk hamleyi yapıyor. ${y.dusmanlar[0].ad} karşılık vermek için dönüyor, artık geri dönüş yok.`); }
+    if (niyet === 'saldir' && y.dusmanlar.length) return v(`${p.ad} ilk hamleyi yapıyor. ${y.dusmanlar[0].ad} karşılık vermek için dönüyor.`, { karar: 'saldiri', saldiri: y.dusmanlar[0].id });
     if (niyet === 'saldir' && kisi) {
-      olaylar.push({ tur: 'tavir', kisi: kisi.id, miktar: -40, neden: `${p.ad} bana saldırdı` }, { tur: 'kisi_saldirir', kisi: kisi.id });
-      if (tanik.length) olaylar.push({ tur: 'haber', metin: `${p.ad}, ${ekle(y.ad, 'de')} ${ekle(kisi.ad, 'e')} saldırdı.`, siddet: 2, itibar: -22 });
-      return v(`${an} geri sıçrıyor. "Demek öyle!" ${tanik.length ? `${tanik[0].ad} bir adım çekiliyor, her şeyi gördü.` : 'Etrafta gören kimse yok.'}`);
+      return v(`${an} geri sıçrıyor. "Demek öyle!" ${tanik.length ? `${tanik[0].ad} bir adım çekiliyor, her şeyi gördü.` : 'Etrafta gören kimse yok.'}`, { karar: 'saldiri', saldiri: kisi.id });
     }
     if (niyet === 'cal' && kisi) return iste('cev', kisi.huy === 'şüpheci' ? 16 : 13, `${kisi.ad} bir anlığına başını çeviriyor. ${p.ad} elini uzatıyor.`, 'Fark edilmeden almak');
     if (niyet === 'tehdit' && kisi) return iste('guc', kisi.huy === 'korkak' ? 9 : 14, `${ekle(kisi.ad, 'in')} çenesi kasılıyor, ${ekle(p.ad, 'in')} ellerine bakıyor.`, 'Gözünü korkutmak');
@@ -139,6 +157,13 @@ export function kuralliUsta(m, is) {
   if (felaket || r.sans(.4)) olaylar.push({ tur: 'hasar', kim: p.id, zar: '1d6' });
   if (tanik.length) olaylar.push({ tur: 'tavir', kisi: tanik[0].id, miktar: -5, neden: `${p.ad} gözümün önünde beceriksizlik etti` });
   return v(`Olmuyor. ${p.ad} dengesini kaybediyor, çıkan gürültü uzaktan duyuluyor.`);
+}
+function vurusSoz(p, s, r, y) {
+  if (!s.ad) return `${ekle(p.ad, 'in')} hamlesi boşluğa gidiyor.`;
+  const gor = y.kisiler.length ? ` ${r.sec(y.kisiler).ad} donup kalıyor.` : '';
+  if (s.oldu) return `${ekle(p.ad, 'in')} yaptığı tam istediği gibi oluyor. ${s.ad} yere yığılıyor ve bir daha kalkmıyor.${gor}`;
+  if (s.n) return `Darbe değiyor ama yetmiyor. ${s.ad} sendeliyor, dişini sıkıp ayakta kalıyor.`;
+  return `${s.ad} son anda kurtuluyor.${s.geri ? ` Hamle geri tepiyor, ${p.ad} yara alıyor.` : ''}`;
 }
 function sohbet(m, y, k, p, r, olaylar) {
   const t = m.tavirOf(k), h = m.duyulan(y).at(-1), hak = k.hafiza.at(-1);

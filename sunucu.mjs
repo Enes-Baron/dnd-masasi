@@ -114,7 +114,7 @@ async function isle(s, o) {
   }
   if (o.t === 'cikar') return s.ev || (p && p.sahip === s.sahip) ? m.cikar(o.pid) : { hata: 'Bunu yapamazsın.' };
   if (!benim) return { hata: 'Bu karakter senin değil.' };
-  if (o.t === 'eylem') return m.eylem(o.pid, o.metin);
+  if (o.t === 'eylem') return m.eylem(o.pid, o.metin, typeof o.hedef === 'string' ? o.hedef : '');
   if (o.t === 'zar') return m.zar(o.pid);
   if (o.t === 'git') return m.git(o.pid, String(o.yer));
   if (o.t === 'dinlen') return m.dinlen(o.pid);

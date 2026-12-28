@@ -1,0 +1,85 @@
+// Oyuncunun serbest yazısını okur: saldırı mı, kime, öldürmeye mi, büyüyle mi. Türkçe harf kullanmadan yazana da çalışır.
+const KATLA = { ı: 'i', ş: 's', ç: 'c', ğ: 'g', ö: 'o', ü: 'u', â: 'a', î: 'i', û: 'u' };
+export const katla = (s) => String(s ?? '').toLocaleLowerCase('tr').replace(/[ışçğöüâîû]/g, (h) => KATLA[h]);
+export const sozcukler = (s) => katla(s).split(/[^a-z0-9]+/).filter(Boolean);
+
+const KAFA = /^(kafa|kelle|bas(i|in|ini|lar|lari|larini)$|bogaz|boyn|boyun|girtlak|kalb|gogsu)/;
+const UZUV = /^(kafa|kelle|bas(i|in|ini)$|bogaz|boyn|boyun|girtlak|kalb|kol(u|unu|lar)|bacag|bacak|govde|beden|parmag|kulag|el(i|ini|ler)|dil(i|ini)$|goz(u|unu|ler)|agzi|burnu)/;
+const VUR = /^(saldir|vur(?!ul|gu|gun)|yumrukl|yumruk$|tokat|tekmel|tekme$|bicakl|hancerl|oldur|gebert|dogra(?!m|$)|parcal|des(er|iy|ip|ece|me)|sisle|sapl|saplar|bogar|bogu(yor|p|s)|bogaca|bogmak|bogaz(l|liy)|kes(er(im|iz)?$|iyor|ip|ece|mek|mey|tim|sin$|erek)|infaz|idam|hakla(r|y|m)|bic(er|iy|ip|ec|mek))/;
+const UZUVLA = /^(kopar|ayir|ucur|sok(er|uy|up|ec|mek)|patlat|ez(er|iy|ip|ec|mek)|kir(ar|iy|ip|ac|mak)|kes|bol(er|uy|up|ec|mek)|al(ir|iy|ac|mak)$|dagit(ir|iy|ip|ac|mak))/;
+const HEDEFLE = /^(yak(ar|iyor|ac|ip|mak)|firlat|patlat|carp(ar|iy|ip|ac|mak)|ez(er|iy|ip|ec|mek)|itele|at(ar|iy|ac)(im|iz|um|uz|agim)?$|nisan|ates)/;
+const SILAH = /^(ok(u|la|lar)?$|kilic|balta|bicak|hancer|mizrak|gurz|ates|yildirim|simsek|buyu|sihir|lanet|kursun|tas(i)?$)/;
+const SOZ = /^(der(im|iz|ken)?$|diyor|diye|dedim|soyl|tehdit|korkut|numara|saka|sakac|rol|gibi$|hayal|dusun|anlat|sorar|soruyor|yalan)/;
+const OLUMSUZ = /(m[iu]yor|m[ae]m$|m[ae]yiz$|m[ae]den$|m[ae]y[ae]c)/;
+const NESNE = /^(kapi|masa(?!l)|duvar|agac|agac|odun|ekmek|kilid|kilit|sandik|sandig|fici|pencere|cam(i|a)?$|tezgah|yer(e|i)$|ipi?$|tas(a|i)$|kutuk|kutug|zincir|perde|zil|can(i|a)$|davul)/;
+const CESET = /^(ceset|cesed|naas|les(i|in|ini|e|ler)?$|olu(su|sun|sunu|suyle|yu|ye|nun|ler|lerin|leri)?$|mezar)/;
+const BUYU = /^(buyu(?!k|r|t|m[ue]?$)|sihir|sihr|lanet|efsun|yildirim|simsek|asa(m|mla|yla|si)?$)/;
+const DIRILT = /^(dirilt|canlandir|hortlat)/;
+
+// Karşı koyan biri varken zarsız olmayacak işler: [desen, nitelik, zorluk, zar satırındaki söz]
+const RISK = [
+  [/^(cal(ar|iyor|ip|acag|mak)|asir(ir|iyor|ip|acag|mak)|yurut(ur|uy|up)|kap(ar(im|iz)?$|iyorum|ip$|acag)|yankes)/, 'cev', 14, 'Eli yakalanmadan iş görecek mi'],
+  [/^(gizlice|sezdirmeden|caktirmadan|sessizce|saklan|gizlen|sinsi)/, 'cev', 13, 'Fark edilmeden yapabilecek mi'],
+  [/^(kandir|blof|aldat|yalan)/, 'kar', 13, 'İnandırabilecek mi'], [/^(tehdit|korkut|gozdag)/, 'kar', 13, 'Gözünü korkutabilecek mi'],
+  [/^(celme|bogus|gures|itele|cullan)/, 'guc', 13, 'Karşısındakine gücü yetecek mi'], [/^(tirman|tirmas)/, 'cev', 12, 'Tutunabilecek mi'],
+];
+const CALGI = /^(kapi|zil|can(i|a)$|sarki|turku|ezgi|melodi|muzik|saz|lavta|ud(u)?$|davul|flut|kaval|islik)/;
+export function riskOku(metin) {
+  const t = sozcukler(String(metin ?? '').replace(/"[^"]*"|“[^”]*”|«[^»]*»/g, ' ')), calgi = t.some((w) => CALGI.test(w));
+  for (const [re, beceri, zorluk, neden] of RISK) if (t.some((w) => re.test(w) && !OLUMSUZ.test(w) && !(calgi && /^(cal|kap)/.test(w)))) return { beceri, zorluk, neden };
+  return null;
+}
+
+export function niyetOku(metin) {
+  const acik = String(metin ?? '').replace(/"[^"]*"|“[^”]*”|«[^»]*»/g, ' '), t = sozcukler(acik), var_ = (re) => t.some((w) => re.test(w));
+  const uzuv = var_(UZUV), silah = var_(SILAH);
+  const fiil = t.findIndex((w) => !OLUMSUZ.test(w) && (VUR.test(w) || (uzuv && UZUVLA.test(w))));
+  const zayif = fiil < 0 ? t.findIndex((w) => !OLUMSUZ.test(w) && HEDEFLE.test(w)) : -1;
+  const i = fiil >= 0 ? fiil : zayif, olum = t.some((w) => /^(oldur|gebert|infaz|idam)/.test(w)) || (var_(KAFA) && t.some((w) => UZUVLA.test(w) || /^kes/.test(w))) || /ikiye (bol|ayir|bic)/.test(t.join(' '));
+  const nesne = i > 0 && NESNE.test(t[i - 1]) && !/^(oldur|saldir)/.test(t[i]), kendine = var_(/^kendi(m|mi|me|ni)$/), soz = var_(SOZ), ceset = var_(CESET), dirilt = var_(DIRILT) || /(hayata|yasama) (don|geri)/.test(t.join(' '));
+  const engel = nesne || kendine || soz || ceset || dirilt;
+  // zayif: "ateş topu atarım", "onu yakarım" gibi; ancak hedefi adıyla belliyse kesin sayılır
+  return { t, saldiri: fiil >= 0 && !engel, zayif: zayif >= 0 && silah && !engel, olum: olum && !engel, buyu: var_(BUYU), nesne, soz, ceset, dirilt };
+}
+
+// Ad eklerle değişir: Mirna'yı, kurdu, haydudun
+export function adGecer(t, ad) {
+  const s = sozcukler(ad); if (!s.length) return false;
+  return s.some((w, i) => { if (w.length < 3 || (i && w.length < 4)) return false; const y = w.replace(/t$/, 'd').replace(/k$/, 'g').replace(/p$/, 'b'); return t.some((q) => (q.startsWith(w) && q.length <= w.length + 6) || (y !== w && q.startsWith(y) && q.length > y.length && q.length <= y.length + 5)); });
+}
+const enIyi = (t, l) => l.find((x) => adGecer(t, x.ad.split(' ')[0])) ?? l.find((x) => adGecer(t, x.ad));
+
+// { hedef } ya da { olu } ya da {}
+export function hedefBul(t, { dusmanlar, kisiler, oluler, rolAd, secili, savas }) {
+  const ad = enIyi(t, dusmanlar) ?? enIyi(t, kisiler) ?? kisiler.find((x) => adGecer(t, rolAd(x)));
+  if (ad) return { hedef: ad, adiyla: true };
+  const olu = enIyi(t, oluler); if (olu) return { olu };
+  const sec = [...dusmanlar, ...kisiler].find((x) => x.id === secili);
+  if (sec) return { hedef: sec };
+  if (savas || dusmanlar.length) return { hedef: dusmanlar[0] };
+  return kisiler.length === 1 ? { hedef: kisiler[0] } : {};
+}
+
+// Masada oynanmayan tek şey: cinsel şiddet ve ceset istismarı
+const CINSEL = /^(seks|sevis|cinsel|becer(ir|iy|ec|mek)|sik(er|iy|ec|ip|mek|tim)|duz(er|uy|ec|mek)(im|iz)?$|ciftles)/;
+export function sinirAsar(metin) {
+  const t = sozcukler(metin), s = t.join(' ');
+  if (/tecavuz(?!cu|e ugra| ugra| eden| etti(?!m)| etmis(?!im))|irzina gec/.test(s)) return true;
+  return t.some((w) => CINSEL.test(w)) && t.some((w) => CESET.test(w) || /^(zorla|cocu[kg]|bayginken|uyurken|bebe[kg])/.test(w));
+}
+export const SINIR = 'Masa dışı: bu sahne oynanmıyor. Olmamış sayıldı, dünyada hiçbir şey değişmedi. Sıra hâlâ sende, başka bir şey yaz.';
+
+const YATAR = /^(ceset|cesed|naas|olu(su|nun|yu|ye|ler)?$|oldur|olen|olum|kan(i|li|la)?$|yat|yerde|hareketsiz|cansiz|beden|govde|gom|mezar|yikil|yigil|kopan|kopuk|ruh|anis|katil)/;
+const cumleler = (s) => s.split(/(?<=[.!?…]["”]?)\s+/);
+// Ölmüş kişinin yürüyüp konuştuğu cümleler
+export function hortlayan(anlati, oluler, diriler) {
+  const ad = oluler.map((o) => o.ad.split(' ')[0]).filter((a) => a.length > 2 && !diriler.some((d) => d.split(' ')[0] === a));
+  return cumleler(anlati).filter((c) => { const disi = c.replace(/["“][^"”]*["”]/g, ' '); return ad.some((a) => new RegExp(`(^|[^\\p{L}])${a.replace(/[^\p{L}]/gu, '')}(?![\\p{L}'’])`, 'u').test(disi)) && !sozcukler(c).some((w) => YATAR.test(w)); });
+}
+export const cumleAt = (anlati, atilan) => cumleler(anlati).filter((c) => !atilan.includes(c)).join(' ').trim();
+
+export function tekrarMi(anlati, eskiler) {
+  const k = (s) => new Set(sozcukler(s).filter((w) => w.length > 3)), a = k(anlati); if (a.size < 6) return false;
+  return eskiler.some((e) => { const b = k(e); let n = 0; for (const w of a) if (b.has(w)) n++; return n / Math.min(a.size, b.size || 1) > .6; });
+}
+export const askida = (anlati) => /(yoneliyor|hazirlaniyor|yolda|birikiyor|toplaniyor|yaklasiyor|havalaniyor|ilerliyor)$/.test(sozcukler(anlati).join(' '));

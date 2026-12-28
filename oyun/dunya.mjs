@@ -1,5 +1,6 @@
 // Sınırsız dünya: her (x, y) karesi tohumdan üretilir, değişen her şey masanın kaydında durur.
 import { tohumlu, gurultu } from '../web/ortak/tohum.mjs';
+import { altigenUzak } from '../web/ortak/altigen.mjs';
 import { BIYOMLAR, YARATIKLAR, YER_TURLERI, rol as rolBul } from '../web/ortak/katalog.mjs';
 import { buyukHarf } from './dil.mjs';
 
@@ -13,6 +14,14 @@ const HECE = [
   { on: ['ak', 'gök', 'kara', 'kızıl', 'boz', 'sarı', 'ala', 'yeşil'], son: ['su', 'orman', 'kaya', 'göl', 'söğüt', 'çam', 'bel', 'yazı'] },
   { on: ['tuz', 'yelken', 'martı', 'fener', 'mercan', 'dalga', 'çapa', 'kum'], son: ['burnu', 'koyu', 'iskele', 'adası', 'kıyı', 'liman', 'boğaz', 'yalı'] },
 ];
+const ON_EK = ['eski ', 'kuru ', 'çifte ', 'yitik ', 'aşağı ', 'yukarı ', 'kör ', 'yanık ', 'üç ', 'ıssız ', 'gizli ', 'koca '];
+const YALIN = ['dere', 'tepe', 'kuyu', 'pınar', 'kaya', 'söğüt', 'çam', 'geçit', 'ocak', 'köprü', 'değirmen', 'kavak', 'çınar', 'ambar', 'höyük', 'bent', 'ardıç', 'sarnıç', 'kovan', 'mera'];
+const ARAZI = {
+  ova: ['Düzlüğü', 'Merası', 'Yolu', 'Çayırı', 'Ovası', 'Kavşağı', 'Tarlaları'], orman: ['Ormanı', 'Korusu', 'Açıklığı', 'Patikası', 'Ağaçlığı', 'Gölgesi'], dag: ['Geçidi', 'Sırtı', 'Doruğu', 'Yamacı', 'Boğazı', 'Uçurumu'],
+  kar: ['Buzulu', 'Tipisi', 'Beyazlığı', 'Karlığı', 'Donuğu'], col: ['Kumulu', 'Çölü', 'Serabı', 'Kavruğu', 'Kervan Yolu'], bataklik: ['Bataklığı', 'Sazlığı', 'Çamuru', 'Göleti', 'Sisi'],
+  kul: ['Küllüğü', 'Yanığı', 'Tozluğu', 'Issızı', 'Düzü'], lav: ['Çatlağı', 'Akıntısı', 'Kızgınlığı', 'Bacası'], kiyi: ['Kumsalı', 'Kıyısı', 'Sığlığı', 'Dalgakıranı', 'Kayalığı'], kemik: ['Kemikliği', 'Ovası', 'Çukuru', 'Kaburgası'],
+};
+const adKok = (r, h, tur) => { const z = r(); return z < .45 ? r.sec(h.on) + r.sec(tur === 'koy' ? h.son : YALIN) : z < .8 ? r.sec(ON_EK) + buyukHarf(r.sec(YALIN)) : r.sec(h.on) + ' ' + buyukHarf(r.sec(YALIN)); };
 const BOLGE_SON = ['Diyarı', 'Toprakları', 'Uçları', 'Beyliği', 'Yaylası', 'Kıyıları', 'Boşluğu', 'Mirası'];
 const ONAD = ['Alâra', 'Bersu', 'Cavit', 'Dorun', 'Elmas', 'Ferhun', 'Gülce', 'Harun', 'Ilgın', 'İskender', 'Kâmer', 'Lodos', 'Mihri', 'Nazlı', 'Orhun', 'Poyraz', 'Rüstem', 'Sabiha', 'Şahap', 'Tomris', 'Umay', 'Vedat', 'Yaman', 'Zülal', 'Bahtiyar', 'Çağrı', 'Dilruba', 'Esved', 'Fatin', 'Gaffar', 'Hüma', 'İdris', 'Kiraz', 'Leylim', 'Müzeyyen', 'Nuri', 'Oğuz', 'Pakize', 'Ruhi', 'Selvi', 'Tahir', 'Ulya', 'Vasıf', 'Yosun', 'Zeki', 'Asuman', 'Barbaros', 'Ceren'];
 const LAKAP = ['Tek Göz', 'Yarım Kulak', 'Kırık Diş', 'Külbaşı', 'Uzun', 'Sessiz', 'Topal', 'Bozkırlı', 'Demirel', 'Borçlu', 'Kambur', 'Kızıl', 'Gececi', 'Taşkafa', 'İnce', 'Yalancı', 'Tatlıdil', 'Kör Kuyu', 'Altındiş', 'Rüzgâr'];
@@ -40,10 +49,11 @@ function bolge(tohum, x, y) {
 }
 
 export const yerId = (x, y) => `${x},${y}`;
-export const uzaklik = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+export const uzaklik = altigenUzak;
 
 // Karenin değişmeyen hâli
-export function yerUret(tohum, x, y) {
+// surum 1: ilk masaların sık dünyası, kayıtları bozulmasın diye durur. surum 2: yerleşimler seyrek, adlar çeşitli.
+export function yerUret(tohum, x, y, surum = 2) {
   const r = tohumlu(`${tohum}|y|${x}|${y}`), b = bolge(tohum, x, y), uzak = Math.hypot(x, y);
   if (x === 0 && y === 0) return { id: '0,0', x, y, biyom: 'kul', bolge: 'Közdiyar', tur: 'han', ad: 'Son Ocak Hanı', tehdit: 1 };
   const g = gurultu(tohum + 'g', x / 3.1, y / 3.1);
@@ -53,10 +63,11 @@ export function yerUret(tohum, x, y) {
   const agirlik = dis
     ? { yaban: 8, harabe: 4, magara: 3, taslar: 3, mezarlik: 1, kamp: 1, kule: 1, tapinak: 1, koy: .5, sehir: .2 }
     : { yaban: 6, koy: 3, kasaba: 1.6, sehir: .5, han: 1.3, kale: .8, tapinak: .8, kule: .7, kamp: 1.2, liman: biyom === 'kiyi' ? 3 : 0, maden: biyom === 'dag' ? 2.5 : .3, mezarlik: .7, harabe: 1.4, magara: 1.2, taslar: .7 };
+  if (surum > 1) agirlik.yaban = dis ? 34 : 21;
   let t = r() * Object.values(agirlik).reduce((a, c) => a + c, 0), tur = 'yaban';
   for (const [k, a] of Object.entries(agirlik)) { if ((t -= a) <= 0) { tur = k; break; } }
-  const h = HECE[r.sans(.75) ? b.hece : r.tam(0, HECE.length - 1)], kok = buyukHarf(r.sec(h.on) + r.sec(h.son));
-  const ad = tur === 'yaban' ? `${kok} ${r.sec(['Yolu', 'Düzlüğü', 'Dönemeci', 'Eteği', 'Çatalı', 'Sessizliği'])}` : tur === 'koy' ? kok
+  const h = HECE[r.sans(.75) ? b.hece : r.tam(0, HECE.length - 1)], kok = buyukHarf(surum > 1 ? adKok(r, h, tur) : r.sec(h.on) + r.sec(h.son));
+  const ad = tur === 'yaban' ? `${kok} ${r.sec(surum > 1 ? ARAZI[biyom] ?? ARAZI.ova : ['Yolu', 'Düzlüğü', 'Dönemeci', 'Eteği', 'Çatalı', 'Sessizliği'])}` : tur === 'koy' ? kok
     : `${kok} ${{ kasaba: 'Kasabası', sehir: 'Şehri', han: 'Hanı', kale: 'Kalesi', tapinak: 'Tapınağı', kule: 'Kulesi', kamp: 'Kampı', liman: 'Limanı', maden: 'Madeni', mezarlik: 'Mezarlığı', harabe: 'Harabesi', magara: 'Mağarası', taslar: 'Taşları' }[tur]}`;
   return { id: yerId(x, y), x, y, biyom: tur === 'magara' ? 'magara' : tur === 'harabe' ? 'harabe' : biyom, zemin: biyom, bolge: b.ad, tur, ad, tehdit: Math.max(1, Math.min(9, Math.round(uzak / 3.6 + r.ara(-.6, 1.2)))) };
 }

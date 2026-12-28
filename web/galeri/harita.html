@@ -1,3 +1,9 @@
-<!doctype html><meta charset="utf-8"><title>Harita stilleri</title><link rel="icon" href="data:,"><link rel="stylesheet" href="../stil.css">
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#120d0b}canvas{display:block}.ad{position:fixed;transform:translate(-50%,-50%);font:700 15px Sans;color:#fff6e0;text-shadow:0 1px 2px #000,0 0 5px #000,0 0 5px #000;white-space:nowrap;pointer-events:none}</style>
-<script type="importmap">{"imports":{"three":"/m/three/build/three.module.js","three/addons/":"/m/three/examples/jsm/"}}</script><script type="module" src="harita.js"></script>
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Harita tablası</title><link rel="icon" href="data:,"><link rel="stylesheet" href="../stil.css"><dialog id="kutu"></dialog>
+<script type="importmap">{"imports":{"three":"/m/three/build/three.module.js","three/addons/":"/m/three/examples/jsm/"}}</script>
+<script type="module">
+// ?veri=bas|yol  ?sec=ad  ?yakin=.7
+import { haritaAc } from '../harita.js';
+const q = new URLSearchParams(location.search), d = (await (await fetch('harita.json')).json())[q.get('veri') ?? 'bas']; await document.fonts.load('700 16px Alegreya'); await document.fonts.load('400 16px "Alegreya Sans"');
+haritaAc(d, { git: console.log, benimVar: true }); const M = window.__harita; await new Promise((r) => setTimeout(r, 300)); if (q.has('yakin')) M.yakin(+q.get('yakin')); if (q.has('sec')) M.tikla(d.harita.find((n) => n.ad === q.get('sec')) ?? d.harita.at(+q.get('sec')));
+let t0 = performance.now(); for (let i = 0; i < 20; i++) M.ciz(); const js = (performance.now() - t0) / 20; setTimeout(() => { window.__hazir = { ...M.bilgi(), js: +js.toFixed(1), kare: d.harita.length }; }, 500);
+</script></html>

@@ -132,7 +132,7 @@ export async function sahneKur(kap, { tiklandi = () => {}, uzerinde = () => {} }
     m.traverse((q) => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); m.position.y = .09;
     const t = new THREE.Mesh(taban, tabanMat), k = new THREE.Mesh(kenar, new THREE.MeshStandardMaterial({ color: renk, roughness: .45 })); t.scale.set(en * 2, 1, en * 2); t.position.y = .05; k.scale.set(en * 2, 1, en * 2); k.position.y = .07; t.receiveShadow = t.castShadow = true;
     ic.add(m, t, k); g.add(ic); sahne.add(g);
-    const f = { id, tip, veri, g, ic, m, parca: m.userData.parca, boy: m.userData.boy, en, f: tohumlu(id)() * 20, t0, k: { x: 0, z: 0 }, eski: null, tk: -9, efekt: [], don: tip === 'o' ? Math.PI : 0, can: veri.can }; g.traverse((q) => { q.userData.fid = id; }); figurler.set(id, f); return f;
+    const f = { id, tip, veri, g, ic, m, parca: m.userData.parca, boy: m.userData.boy, en, f: tohumlu(id)() * 20, t0, k: { x: 0, z: 0 }, eski: null, tk: -9, efekt: [], don: tip === 'o' ? Math.PI : 0, can: veri.can, yer: Math.min(.55, en * .55) }; g.traverse((q) => { q.userData.fid = id; }); figurler.set(id, f); return f;
   }
   function figurSil(id) { const f = figurler.get(id); sahne.remove(f.g); f.g.traverse((q) => { if (q.isMesh && q.geometry !== taban && q.geometry !== kenar) q.geometry.dispose(); }); figurler.delete(id); }
   function yerlestir(f, x, z, don) { if (f.k.x === x && f.k.z === z && f.don === don) return; f.eski = f.k.ilk === undefined && f.k.x === 0 && f.k.z === 0 ? null : { ...f.k, don: f.don }; f.k = { x, z, ilk: 1 }; f.don = don; f.tk = T; }
@@ -200,7 +200,7 @@ export async function sahneKur(kap, { tiklandi = () => {}, uzerinde = () => {} }
   }
   let karanlik = 0;
   function figurOynat(f) {
-    const t = T + f.f, p = f.parca, dog = T - f.t0; let y = 0, x = f.k.x, z = f.k.z, egil = 0, yan = 0, don = f.don, kol = 0, olcek = 1;
+    const t = T + f.f, p = f.parca, dog = T - f.t0; let yatik = false, y = 0, x = f.k.x, z = f.k.z, egil = 0, yan = 0, don = f.don, kol = 0, olcek = 1;
     const u = f.eski ? Math.min(1, (T - f.tk) / .7) : 1;
     if (f.eski && u < 1) { const e = u * u * (3 - 2 * u); x = f.eski.x + (f.k.x - f.eski.x) * e; z = f.eski.z + (f.k.z - f.eski.z) * e; don = f.eski.don + (f.don - f.eski.don) * e; y += Math.abs(Math.sin(u * Math.PI * 2)) * .32; }
     if (dog < .75) { const q = Math.max(0, dog / .75), d = q < .6 ? 1 - (q / .6) ** 2 : 0; y += d * 3.2 + (q > .6 ? Math.sin((q - .6) / .4 * Math.PI) * .16 : 0); olcek = Math.min(1, q * 5) || .001; }
@@ -212,9 +212,10 @@ export async function sahneKur(kap, { tiklandi = () => {}, uzerinde = () => {} }
       if (e.ad === 'kacin') { x += Math.sin(v * Math.PI) * .55; yan -= Math.sin(v * Math.PI) * .2; }
       if (e.ad === 'sevin') { y += Math.abs(Math.sin(v * Math.PI * 3)) * .5 * (1 - v * .5); don += v * TAU; }
       if (e.ad === 'buyu') { kol = Math.sin(v * Math.PI) * 2.1; y += Math.sin(v * Math.PI) * .16; }
-      if (e.ad === 'ol') { const q = Math.min(1, v * 2.4); yan += q * q * 1.5; y -= Math.max(0, v - .55) * 2.4; }
+      if (e.ad === 'ol') { const q = Math.min(1, v * 2.4); yan += q * q * 1.42; if (f.tip === 'c') { y += q * f.yer; yatik = true; } else y -= Math.max(0, v - .55) * 2.4; }
     }
     if (f.tip === 'o' && f.can <= 0) { yan += 1.42; y += .32; }
+    if (f.tip === 'c' && !yatik) { yan += 1.42; y += f.yer; }
     const uyanik = f.can > 0 || f.can == null, nef = uyanik ? Math.sin(t * 1.9) : 0;
     f.g.position.set(x, yukseklik(x, z) + y, z); f.g.rotation.y = don; f.ic.rotation.set(egil, 0, yan); f.g.scale.setScalar(olcek); f.g.visible = dog >= 0;
     for (const [ad, g] of Object.entries(p)) {
@@ -250,8 +251,12 @@ export async function sahneKur(kap, { tiklandi = () => {}, uzerinde = () => {} }
   function kisiler(d, t0) {
     const var_ = new Set(); let i = 0;
     d.oyuncular.forEach((p, j) => { var_.add(p.id); const f = figurler.get(p.id) ?? figurKoy(p.id, 'o', p, () => oyuncuModel(p), RENKLER[j % 6], t0 + i++ * .12); f.veri = p; f.can = p.can; });
-    for (const n of d.yer.kisiler) { var_.add(n.id); const f = figurler.get(n.id); if (f && f.tip === 'd') figurSil(n.id); if (!figurler.has(n.id)) figurKoy(n.id, 'k', n, () => rolModel(n.rol, n.tohum), '#8d8578', t0 + i++ * .12); figurler.get(n.id).veri = n; }
+    for (const n of d.yer.kisiler) { var_.add(n.id); const f = figurler.get(n.id); if (f && f.tip !== 'k') figurSil(n.id); if (!figurler.has(n.id)) figurKoy(n.id, 'k', n, () => rolModel(n.rol, n.tohum), '#8d8578', t0 + i++ * .12); figurler.get(n.id).veri = n; }
     for (const n of d.yer.dusmanlar) { var_.add(n.id); let f = figurler.get(n.id); if (f && f.tip !== 'd') { const e = f; figurSil(n.id); f = figurKoy(n.id, 'd', n, () => rolModel(n.rol, n.tohum), '#a8322c', T - 5); f.k = e.k; f.don = e.don; } f ??= figurKoy(n.id, 'd', n, () => (n.yaratik ? yaratikModel(n.yaratik, n.tohum) : rolModel(n.rol, n.tohum)), '#a8322c', t0 + i++ * .15); f.veri = n; }
+    (d.yer.oluler ?? []).forEach((n, j) => {                 // ceset düştüğü yerin kenarında kalır
+      var_.add(n.id); const f = figurler.get(n.id) ?? figurKoy(n.id, 'c', n, () => (n.yaratik ? yaratikModel(n.yaratik, n.tohum) : rolModel(n.rol, n.tohum)), '#4a4340', t0 + i++ * .1); if (f.yatti) return;
+      const s = n.id.charCodeAt(n.id.length - 1) % 2 ? 1 : -1; f.yatti = true; f.tip = 'c'; f.can = 0; f.veri = n; f.gidiyor = false; yerlestir(f, s * (2.9 + (j % 3) * 1.15), .75 + (j % 2) * .75, s * (.5 + j * .7));
+    });
     for (const [id, f] of figurler) if (!var_.has(id)) { if (f.tip === 'd' && f.efekt.some((e) => e.ad === 'ol')) f.gidiyor = true; else figurSil(id); }
   }
   let kuyruk = Promise.resolve();
@@ -279,7 +284,7 @@ export async function sahneKur(kap, { tiklandi = () => {}, uzerinde = () => {} }
     },
     kare(ms, dt) { T = donuk ?? ms / 1000; for (const [id, f] of figurler) if (f.gidiyor && !f.efekt.some((e) => e.ad === 'ol' && T - e.t0 < e.s)) figurSil(id); ciz(dt); },
     // Etiketler için ekran konumu
-    ekran(id, ust = .28) { const f = figurler.get(id); if (!f || !f.g.visible) return null; const v = new THREE.Vector3(f.g.position.x, f.g.position.y + f.boy + ust, f.g.position.z).project(kamera); return { x: (v.x + 1) / 2 * kap.clientWidth, y: (1 - v.y) / 2 * kap.clientHeight, hazir: T - f.t0 > .7 }; },
+    ekran(id, ust = .28) { const f = figurler.get(id); if (!f || !f.g.visible) return null; const v = new THREE.Vector3(f.g.position.x, f.g.position.y + (f.tip === 'c' ? f.en : f.boy) + ust, f.g.position.z).project(kamera); return { x: (v.x + 1) / 2 * kap.clientWidth, y: (1 - v.y) / 2 * kap.clientHeight, hazir: T - f.t0 > .7 }; },
     zarEkran() { if (!atis || !zar.visible) return null; const v = zar.position.clone().project(kamera); return { x: (v.x + 1) / 2 * kap.clientWidth, y: (1 - v.y) / 2 * kap.clientHeight, durdu: T - atis.t0 > ZAR_SURE }; },
     bilgi: () => ({ cagri: cizer.info.render.calls, ucgen: cizer.info.render.triangles, figur: figurler.size, nesne: nesneler.size }),
     // Akıcılık düşerse çözünürlüğü indirir

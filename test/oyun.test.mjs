@@ -67,7 +67,50 @@ test('usta saldırı derse dövüşü kod başlatır, uydurduğu hasarı saymaz'
   const m = new Masa(Masa.yeni({ tohum: 'deneme' }), { hiz: 0 }), id = m.karakterEkle(form('Bora'), 's').id, kisi = m.yer().kisiler[0]; let cevap;
   m.sor = async () => JSON.stringify(cevap); m.kayit.usta = { id: 'sahte', model: 'x' };
   cevap = { anlati: 'Laf attın.', saldiri: null, zar: null, olaylar: [] }; await m.eylem(id, 'laf atarım'); assert.equal(m.kayit.savas, null);
-  cevap = { anlati: 'Kılıç çekildi.', saldiri: 'olmayan', zar: null, olaylar: [] }; await m.eylem(id, 'vururum'); assert.equal(m.kayit.savas, null);
+  cevap = { anlati: 'Kılıç çekildi.', saldiri: 'olmayan', zar: null, olaylar: [] }; const h = await m.eylem(id, 'vururum'); assert.match(h.hata, /Kime/); assert.equal(m.kayit.savas, null);
   cevap = { anlati: 'Kılıç çekildi.', saldiri: kisi.id, zar: { kim: id, beceri: 'guc', zorluk: 12 }, olaylar: [{ tur: 'hasar', kim: id, zar: '9d6' }] };
-  await m.eylem(id, 'kılıçla saldırırım'); assert.equal(m.kayit.bekleyen, null); assert.ok(m.kayit.savas); assert.equal(m.yer().dusmanlar.length, 1);
+  await m.eylem(id, 'üstüne çullanırım'); assert.equal(m.kayit.bekleyen.vurus.hedef, kisi.id); assert.ok(m.kayit.savas); assert.equal(m.yer().dusmanlar.length, 1);
+});
+test('niyet okuma: kesin saldırı, laf, eşya, ölü, büyü', async () => {
+  const { niyetOku, adGecer, sinirAsar } = await import('../oyun/niyet.mjs');
+  for (const s of ['kafasını bedeninden ayıracak bir büyü yapıyorum', 'kafasini koparirim', 'Mirna’yı öldürürüm', 'kılıcımı karnına saplarım', 'kurda vuruyorum', 'boğazını keserim', 'ona tokat atarım', 'adamı bıçaklıyorum']) assert.ok(niyetOku(s).saldiri, s);
+  for (const s of ['kapıya vururum', '"Seni öldürürüm" derim', 'öldürmekle tehdit ederim', 'kimseyi öldürmem', 'kendimi keserim', 'cesedin kafasını keserim', 'kesesini alırım', 'boğazdan geçeriz', 'ona vurgun olduğumu söylerim', 'bıçak satın alırım', 'yakındaki köyü sorarım', 'doğramacıya giderim', 'büyük kapıyı açarım', 'desteye bakarım']) assert.ok(!niyetOku(s).saldiri, s);
+  assert.ok(niyetOku('kafasını bedeninden ayıracak bir büyü yapıyorum').olum && niyetOku('kafasını koparan büyü').buyu); assert.ok(!niyetOku('kurda vururum').olum); assert.ok(!niyetOku('büyük taş').buyu); assert.ok(niyetOku('onu diriltirim').dirilt);
+  assert.ok(adGecer(['kurda'], 'Kurt') && adGecer(['mirna', 'yi'], 'Mirna Kara') && !adGecer(['kervan'], 'Kurt'));
+  assert.ok(sinirAsar('ona tecavüz ederim') && sinirAsar('cesediyle sevişirim') && !sinirAsar('tecavüzcüyü öldürürüm') && !sinirAsar('kilidi beceririm'));
+});
+const sahte = () => { const m = new Masa(Masa.yeni({ tohum: 'deneme' }), { hiz: 0 }), id = m.karakterEkle(form('Bora'), 's').id, s = { m, id, istem: [], cevap: { anlati: 'Olan oldu.', olaylar: [] } }; m.sor = async (a, b, i) => { s.istem.push(i); return JSON.stringify(typeof s.cevap === 'function' ? s.cevap(i) : s.cevap); }; m.kayit.usta = { id: 'sahte', model: 'x' }; return s; };
+test('kafa koparan büyü hemen zara bağlanır, tutarsa ölür ve ölü kalır', async () => {
+  const s = sahte(), { m, id } = s, y = m.yer(), k = y.kisiler[0], ilk = k.ad.split(' ')[0];
+  await m.eylem(id, `${ilk} kafasını bedeninden ayıracak bir büyü yapıyorum`);
+  assert.equal(s.istem.length, 0); assert.ok(m.kayit.savas); assert.equal(m.sirada().id, id); assert.equal(m.kayit.bekleyen.vurus.hedef, k.id); assert.ok(m.kayit.bekleyen.vurus.olum && m.kayit.bekleyen.vurus.buyu);
+  zarKaynagi((n) => n); await m.zar(id); zarKaynagi();
+  assert.equal(m.kayit.savas, null); assert.equal(m.kayit.bekleyen, null); assert.equal(y.oluler[0].ad, k.ad); assert.match(s.istem.at(-1), /ÖLDÜ/); assert.equal(m.gorunum().yer.oluler.length, 1); assert.ok(!('kisi' in m.gorunum().yer.oluler[0]));
+  const say = y.kisiler.length; m.uygula({ tur: 'kisi_ekle', rol: k.rol, ad: k.ad }, m.oyuncu(id)); assert.equal(y.kisiler.length, say, 'ölü geri eklenmez');
+  m.uygula({ tur: 'dirilt', kisi: k.id }, m.oyuncu(id)); assert.equal(y.kisiler.length, say, 'zarsız dirilmez');
+  s.cevap = { karar: 'oldu', anlati: `${ilk} ayağa kalkıp önünüze siper oluyor. Handa kimse ses çıkarmıyor.`, olaylar: [] }; const once = s.istem.length;
+  await m.eylem(id, `${ilk} cesedini omzuma alırım`); assert.equal(s.istem.length, once + 2, 'bir kez geri çevrilir'); const son = m.kayit.gunluk.filter((g) => g.tur === 'usta').at(-1).metin; assert.ok(!/siper/.test(son)); assert.match(son, /Handa/);
+  s.cevap = { karar: 'zar', anlati: 'Eğiliyorsun, soluk kesiliyor.', zar: { kim: id, beceri: 'bil', zorluk: 20 } }; await m.eylem(id, `${ilk} diriltirim`); s.cevap = { anlati: `${ilk} gözlerini açıyor.`, olaylar: [{ tur: 'dirilt', kisi: k.id }] };
+  zarKaynagi((n) => n); await m.zar(id); zarKaynagi(); assert.equal(y.kisiler.length, say + 1); assert.equal(m.oluler(y).length, 0);
+});
+test('ıskalayan öldürücü darbe öldürmez, sıra düşmana geçer', async () => {
+  const s = sahte(), { m, id } = s, k = m.yer().kisiler[0]; await m.eylem(id, `${k.ad.split(' ')[0]} kafasını koparırım`);
+  zarKaynagi(() => 1); await m.zar(id); zarKaynagi(); assert.ok(m.kayit.savas); assert.equal(m.yer().dusmanlar[0].can, m.yer().dusmanlar[0].azami); assert.match(s.istem.at(-1), /bulmadı/); assert.equal(m.sirada().id, id); assert.ok(m.oyuncu(id).can < m.oyuncu(id).azami);
+});
+test('usta zar istemeden hasar yazarsa ya da saldırı derse vuruş zara bağlanır', async () => {
+  const s = sahte(), { m, id } = s; m.uygula({ tur: 'dusman_ekle', yaratik: 'kurt' }, m.oyuncu(id)); m.savasBaslat(id); const n = m.yer().dusmanlar[0];
+  s.cevap = { karar: 'oldu', anlati: 'Kum gözüne geliyor.', olaylar: [{ tur: 'hasar', kim: n.id, zar: '9d6' }] }; await m.eylem(id, 'gözüne kum savururum', n.id); assert.equal(n.can, n.azami); assert.equal(m.kayit.bekleyen.vurus.hedef, n.id);
+});
+test('sınır aşan eylem dünyayı ve ustanın hafızasını değiştirmez', async () => {
+  const s = sahte(), { m, id } = s, once = JSON.stringify([m.yer(), m.kayit.saat]); await m.eylem(id, 'ona tecavüz ederim');
+  assert.equal(s.istem.length, 0); assert.equal(JSON.stringify([m.yer(), m.kayit.saat]), once); assert.equal(m.kayit.savas, null); assert.ok(!istemKur(m, 'x').includes('tecavüz')); assert.match(m.kayit.gunluk.at(-1).metin, /oynanmıyor/);
+  s.cevap = { karar: 'sinir', anlati: 'x' }; await m.eylem(id, 'örtülü bir şey yaparım'); assert.ok(!istemKur(m, 'x').includes('örtülü bir şey')); assert.equal(m.kayit.bekleyen, null);
+});
+test('eski kayıttaki ölüler notlardan tanınır', () => { const { m } = kur(1); m.yer().notlar.push('Mirna Kara burada öldü.'); assert.equal(m.oluler()[0].ad, 'Mirna Kara'); assert.ok(m.oluMu('mirna kara')); assert.match(istemKur(m, 'x'), /"ölüler":\[\{"id":"c0"/); assert.equal(m.gorunum().yer.oluler.length, 0); });
+test('karşı koyanı olan iş zarsız olmaz', async () => {
+  const { riskOku } = await import('../oyun/niyet.mjs');
+  for (const s of ['cüzdanını kaparım', 'kesesini çalarım', 'gizlice arkasına geçerim', 'onu kandırırım', 'tehdit ediyorum']) assert.ok(riskOku(s), s);
+  for (const s of ['kapıyı çalarım', 'bir şarkı çalarım', 'kapıyı kaparım', 'kapıya giderim', 'çalışırım', 'kaptanla konuşurum', '"yalan söylüyorsun" derim', 'çalıya bakarım']) assert.ok(!riskOku(s), s);
+  const s = sahte(), { m, id } = s; s.cevap = { karar: 'oldu', anlati: 'Cüzdan artık sende.', olaylar: [{ tur: 'esya', kim: id, ad: 'cüzdan' }] }; const once = m.oyuncu(id).esya.length;
+  await m.eylem(id, 'cüzdanını kaparım'); assert.ok(m.kayit.bekleyen); assert.equal(m.oyuncu(id).esya.length, once); assert.ok(!m.kayit.gunluk.some((g) => /artık sende/.test(g.metin)));
 });

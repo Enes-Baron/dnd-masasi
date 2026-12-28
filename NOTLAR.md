@@ -4,9 +4,9 @@
 
 | Eksik | Çözüm yolu | Durum |
 |---|---|---|
-| Harita kaba, adlar kesiliyor, genişlik hissi yok | Beş stil örneği çizildi | Enes seçecek |
-| Dünya çok dolu: 31x31 karenin 644'ü (%67) yerleşim ya da özel yer | Yerleri seyrelt, araya yol ve yaban koy; mevcut kaydı bozmamak için yeni masalarda | Haritayla birlikte |
-| Aynı 31x31 alanda 59 ad tekrar ediyor (en çok 3 kez) | Hece sayısını artır, yakın çevrede ad tekrarını engelle | Haritayla birlikte |
+| Harita kaba, adlar kesiliyor, genişlik hissi yok | Altıgen maket kuruldu | Bitti |
+| Dünya çok dolu: 31x31 karenin 644'ü (%67) yerleşim ya da özel yer | Yerleri seyrelt, araya yol ve yaban koy; mevcut kaydı bozmamak için yeni masalarda | Bitti (yeni masalarda) |
+| Aynı 31x31 alanda 59 ad tekrar ediyor (en çok 3 kez) | Hece sayısını artır, yakın çevrede ad tekrarını engelle | Azaldı: 961 yerde 946 ayrı ad (yeni masalarda) |
 | Akıcılık hedefin altında: Intel UHD, 1280x720, 32-36 fps (hedef 50) | Duran gölgeyi dondur, gölge atan ışığı 1-2'ye indir, düşük/yüksek görüntü ayarı (efektsiz ölçüm 90 fps) | Yapılacak |
 | Ev ağı dışından davet yok | Tailscale Funnel (sabit adres) ya da Cloudflare hızlı tünel (adres her açılışta değişir) | Enes'in onayı şart |
 | Davette hangi adresin gönderileceği belirsiz | Tek adresi öne çıkar, ötekileri gizle | Yapılacak |
@@ -21,15 +21,16 @@
 - Gerçek ikinci cihaz ve telefon. Ağ adresinden 200 yanıtı alındı, o kadar.
 - Codex, Antigravity ve OpenCode hesap şartlarının arkadaşlarla oyuna izin verip vermediği doğrulanmadı.
 
-## Harita: beş stil
-Örnekler: sunucu açıkken `/galeri/harita.html?s=1` … `5`. Veri `node arac/haritaveri.mjs` ile üretilir; keşfedilen alan örnek için uydurmadır, el yazısı notlar da.
-1. **Altıgen maket** (For The King, Dorfromantik). Favori. Bedeli: kare komşuluğu altıgene çevrilir, model çizimi birleştirilmeli (örnekte 1293 çizim).
-2. **Kabartma arazi** (Skyrim). En "gerçek" duran; adları okumak zor, en ağır iş.
-3. **Parşömen** (Sunless Sea). Hafif, çok geniş alan sığar; low poly masadan kopuk.
-4. **Resimli karolar** (Wildermyth, Curious Expedition). Kart oyunu hissi; dünya parçalı durur.
-5. **Kendi çizdiğiniz kâğıt** (West Marches). En serbest; görsel olarak en sade.
+## Harita: altıgen maket (Enes seçti, 28 Aralık)
+Dünya altıgen karelerden kurulu, altı komşu, her adım 4 saat; ortak hesap `web/ortak/altigen.mjs`. Bitişik kareler görünür, iki kare ötedeki yerleşimler de seçilir, kalanı bulutla çevrili. Harita yalnız bir şey değişince çizilir. Tabla: `node arac/haritaveri.mjs`, sonra `/galeri/harita.html?veri=bas|yol&sec=5`; kareler: `bash arac/haritakare.sh`.
+Yeni masalar `surum: 2`: karelerin üçte biri yerleşim ya da özel yer (eskiden üçte iki), adlar daha çeşitli. Eski masalar kendi dünyasında kalır.
+Eklenebilir: oyuncunun haritaya not ve işaret koyması.
 
-Hangisi seçilirse seçilsin oyuncunun haritaya not ve işaret koyması eklenebilir.
+## Eylemler (28 Aralık)
+- Öldürme ve vuruş niyetini kod okur (`oyun/niyet.mjs`), zar hemen gelir; usta geçiştiremez. Karşı koyanı olan iş (çalma, itme, kandırma, tehdit) de zarsız olmaz.
+- Ölen kişi kodda ölüdür, usta geri getiremez; yalnız oyuncu diriltmeyi dener ve zar tutarsa döner. Cesedi yerde yatar, tıklanır.
+- Cinsel şiddet ve ceset istismarı anlatılmaz: masa dışı tek söz, dünya değişmez, sıra oyuncuda kalır.
+- Deneme: `node arac/ustasor.mjs codex "eylem"`, `node arac/cesetkare.mjs`.
 
 ## Sırada sorulacak konular ve favoriler
 1. Dövüş düzeni: bölgeler (yakın, uzak, çatı, köprü…). Izgara serbest fikri kısıtlar.
