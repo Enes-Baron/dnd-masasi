@@ -94,7 +94,17 @@ async function acilis() {
   fetch('acilis.json').then((c) => c.json()).then((a) => S.durum(a)).catch(() => {});
   const { yerel } = await api('kim'); if (!yerel) return k.append(el('p', {}, 'Oturmak için masayı kuran arkadaşından davet bağlantısı iste. Bağlantı doğrudan masaya getirir.'));
   k.append(el('p', {}, 'Ucu bucağı görünmeyen bir dünya, bir zar ve siz. Usta ne yaparsanız ona göre cevap verir.'), el('button.ana', { onclick: async (e) => { e.target.disabled = true; try { ac(await api('masa', { method: 'POST', body: '{}' })); } catch (h) { uyar(h.message); e.target.disabled = false; } } }, 'Yeni masa kur'));
-  const l = await api('masalar'); if (l.length) k.append(el('h3', {}, 'Yarım kalanlar'), el('.liste', {}, l.map((m) => el('button', { onclick: () => ac(m) }, el('b', {}, m.kisiler.join(', ')), el('br'), el('small', {}, `${m.yer}, ${m.gun}. gün`)))));
+  const l = await api('masalar'); if (l.length) { const baslik = el('h3', {}, 'Yarım kalanlar'), liste = el('.liste', {}, l.map((m) => kayitSatiri(m, () => { if (!liste.children.length) { baslik.remove(); liste.remove(); } }))); k.append(baslik, liste); }
+}
+// Yarım kalan masa: açma düğmesi, yanında iki adımlı silme
+function kayitSatiri(m, silindi) {
+  const satir = el('.kayit'), ad = m.kisiler.join(', ');
+  const ciz = (odak) => { const sil = el('button.yalin', { onclick: sor, ariaLabel: `${ad} masasını sil` }, 'Sil'); koy(satir, el('button', { onclick: () => ac(m) }, el('b', {}, ad), el('br'), el('small', {}, `${m.yer}, ${m.gun}. gün`)), sil); if (odak) sil.focus(); };
+  const sor = () => {
+    const vazgec = el('button.yalin', { onclick: () => ciz(true) }, 'Vazgeç');
+    koy(satir, el('p', {}, el('b', {}, ad), ' silinsin mi?'), el('button.sil', { onclick: async (e) => { e.target.disabled = true; try { await api('masa/' + m.kod, { method: 'DELETE' }); satir.remove(); silindi(); uyar('Kayıt silindi.', true); } catch (h) { uyar(h.message); ciz(); } } }, 'Sil'), vazgec); vazgec.focus();
+  };
+  ciz(); return satir;
 }
 function ac(m) { sakla('ev-' + m.kod, m.ev); location.hash = m.kod; }
 function formAc() { document.body.classList.toggle('acilista', !basladi()); form = karakterFormu(perde, { bitti: (f) => yolla({ t: 'karakter', form: f }), vazgec: benim.length || basladi() ? () => { form = null; bekleme(); } : null }); }

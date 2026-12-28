@@ -22,8 +22,9 @@ const YOLLAR = [['/m/three/', 'node_modules/three/'], ['/m/font/', 'node_modules
 // ---- masalar ----
 const masalar = new Map(), baglilar = new Map();
 const KOD = /^[a-f0-9]{10}$/;
-const kuyruk = new Map();
+const kuyruk = new Map(), silinen = new Set();
 function kaydet(k) {
+  if (silinen.has(k.kod)) return;      // arkada konuşan usta silinen masayı geri yazmasın
   const veri = JSON.stringify(k), yol = join(KAYIT, k.kod + '.json');
   const s = (kuyruk.get(k.kod)?.is ?? Promise.resolve()).then(async () => { if (kuyruk.get(k.kod)?.veri !== veri) return; await writeFile(yol + '.yeni', veri); await rename(yol + '.yeni', yol); }).catch((e) => console.error('kayıt yazılamadı:', e.message));
   kuyruk.set(k.kod, { veri, is: s });
@@ -35,9 +36,18 @@ function kur(kayit) {
   return m;
 }
 async function masaBul(kod) {
-  if (!KOD.test(kod ?? '')) return null;
+  if (!KOD.test(kod ?? '') || silinen.has(kod)) return null;
   if (masalar.has(kod)) return masalar.get(kod);
   try { const k = JSON.parse(await readFile(join(KAYIT, kod + '.json'), 'utf8')); return masalar.get(kod) ?? kur(k); } catch { return null; }
+}
+// Kayıt yok edilmez, kayit/silinen klasörüne taşınır; dosyayı geri koyan masasını geri alır.
+async function masaSil(kod) {
+  if (!KOD.test(kod) || silinen.has(kod)) return false;
+  silinen.add(kod); await kuyruk.get(kod)?.is;
+  try { await mkdir(join(KAYIT, 'silinen'), { recursive: true }); await rename(join(KAYIT, kod + '.json'), join(KAYIT, 'silinen', kod + '.json')); }
+  catch (e) { silinen.delete(kod); if (e.code === 'ENOENT') return false; throw e; }
+  for (const s of [...kisiler(kod)]) { at(s, { t: 'yokmasa' }); s.close(); }
+  masalar.delete(kod); kuyruk.delete(kod); return true;
 }
 const at = (s, o) => { if (s.readyState === 1) s.send(JSON.stringify(o)); };
 function yay(kod, o) { for (const s of kisiler(kod)) at(s, o.t === 'durum' ? durum(s) : o); }
@@ -85,6 +95,9 @@ const sunucu = createServer(async (req, res) => {
       if (!yerel) return ver(403, { hata: 'Bunu yalnız masayı açan bilgisayar yapabilir.' });
       if (req.method !== 'GET' && !kokenTamam(req)) return ver(403, { hata: 'Yabancı sayfa.' });
       if (u.pathname === '/api/masa' && req.method === 'POST') { const m = kur(Masa.yeni(await govde(req))); const l = await ustalariBul(); const ilk = l.find((q) => q.id !== 'kural' && !q.yalnizYerel) ?? l.at(-1); m.kayit.usta = { id: ilk.id, model: ilk.modeller[0] }; kaydet(m.kayit); return ver(200, { kod: m.kayit.kod, ev: m.kayit.ev }); }
+      if (u.pathname.startsWith('/api/masa/') && req.method === 'DELETE') {
+        try { return await masaSil(u.pathname.slice(10)) ? ver(200, { tamam: true }) : ver(404, { hata: 'Bu kayıt zaten yok.' }); } catch (e) { console.error('kayıt silinemedi:', e.message); return ver(500, { hata: 'Kayıt silinemedi, dosya başka bir programda açık olabilir.' }); }
+      }
       if (u.pathname === '/api/masalar') {
         const l = []; for (const f of await readdir(KAYIT)) if (/^[a-f0-9]{10}\.json$/.test(f)) { const m = await masaBul(f.slice(0, 10)); if (m?.kayit.oyuncular.length) l.push({ kod: m.kayit.kod, ev: m.kayit.ev, gun: m.kayit.gun, yer: m.ozet(m.kayit.konum).ad, kisiler: m.kayit.oyuncular.map((p) => p.ad) }); }
         return ver(200, l.slice(0, 30));

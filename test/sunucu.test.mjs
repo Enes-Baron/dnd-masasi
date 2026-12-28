@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,6 +52,16 @@ test('sunucu', async (t) => {
     a.close();
   });
   await t.test('yabancı sayfa bağlanamaz', async () => { await assert.rejects(gir(masa.kod, S(3), '', { origin: 'http://kotu.example' })); });
+  await t.test('kaydı yalnız bu bilgisayar siler, silinen masa geri yazılmaz', async () => {
+    const yol = '/api/masa/' + masa.kod, sil = (basliklar) => iste(yol, { metod: 'DELETE', basliklar: { origin: kok, ...basliklar } });
+    assert.equal((await sil({ 'x-forwarded-for': '1.2.3.4' })).kod, 403); assert.equal((await sil({ origin: 'http://kotu.example' })).kod, 403);
+    assert.equal((await iste('/api/masa/..%2fx', { metod: 'DELETE', basliklar: { origin: kok } })).kod, 404); assert.ok(existsSync(join(kls, masa.kod + '.json')));
+    const a = await gir(masa.kod, S(1), masa.ev); await ol(() => a.son);
+    assert.equal((await sil()).kod, 200); await ol(() => a.gelen.some((o) => o.t === 'yokmasa') && a.readyState === 3);
+    await new Promise((r) => setTimeout(r, 150));
+    assert.ok(!existsSync(join(kls, masa.kod + '.json')) && existsSync(join(kls, 'silinen', masa.kod + '.json')));
+    assert.deepEqual(JSON.parse((await iste('/api/masalar')).s), []); assert.equal((await sil()).kod, 404);
+  });
   c.kill(); await new Promise((r) => c.once('exit', r)); rmSync(kls, { recursive: true, force: true });
 });
 test.after?.(() => c?.kill());
