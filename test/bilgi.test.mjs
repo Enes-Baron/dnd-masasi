@@ -4,7 +4,8 @@ import { Masa } from '../oyun/masa.mjs';
 import { halk } from '../oyun/yasayan.mjs';
 import { yerUret } from '../oyun/dunya.mjs';
 import { istemKur, kuralliUsta } from '../oyun/usta.mjs';
-import { ustaBilgisi, yakinYerler } from '../oyun/bilgi.mjs';
+import { ustaBilgisi, yakinYerler, niyetMetni } from '../oyun/bilgi.mjs';
+import { niyetOku } from '../oyun/niyet.mjs';
 
 const form = (ad) => ({ ad, irk: 'insan', sinif: 'savasci', nitelik: { guc: 15, cev: 12, day: 14, zek: 8, bil: 10, kar: 13 } });
 function kur(tohum = 'halk', turler = ['kasaba', 'sehir']) {
@@ -103,4 +104,21 @@ test('varışta söylentinin izi görülür, çözümü söylenmez; yokken olan 
   assert.ok(c.anlati.includes(y.kisiler[0].ad.split(' ')[0]));
   assert.ok(c.replikler.some((r) => r.soz.includes('Değirmen yandı.')));
   assert.ok(!JSON.stringify(c).includes('ASILGERCEK'));
+});
+
+test('20 tohumda tarifler dahil bilgi bloğu 2800 karakteri aşmaz', () => {
+  for (let i = 0; i < 20; i++) {
+    const { m, y } = kur(`sinir${i}`);
+    m.kisiKayitlari();
+    for (const q of halk(y)) { q.tanindi = false; q.hafiza.push('çok uzun bir hatıra '.repeat(8)); }
+    const b = ustaBilgisi(m);
+    assert.ok(b.length <= 2800, `sinir${i}: ${b.length}`);
+  }
+});
+test('döv ve avla yalnız yaşayan dünyada saldırı sayılır', () => {
+  const { m, k } = kur(), saldiri = (s) => niyetOku(niyetMetni(m, s)).saldiri;
+  for (const s of ['rüstemi döv', 'domuz avla', 'rüstemi döverim', 'domuz avlıyorum']) assert.ok(saldiri(s), s);
+  for (const s of ['dövüşü izle', 'dövme yaptır', 'demir döv', 'avluya bakarım', 'rüstemi dövmüyorum']) assert.ok(!saldiri(s), s);
+  k.surum = 2;
+  for (const s of ['rüstemi döv', 'domuz avla']) assert.ok(!saldiri(s), s);
 });

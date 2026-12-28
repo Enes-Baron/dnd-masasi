@@ -6,6 +6,10 @@ export const sozcukler = (s) => katla(s).split(/[^a-z0-9]+/).filter(Boolean);
 const KAFA = /^(kafa|kelle|bas(i|in|ini|lar|lari|larini)$|bogaz|boyn|boyun|girtlak|kalb|gogsu)/;
 const UZUV = /^(kafa|kelle|bas(i|in|ini)$|bogaz|boyn|boyun|girtlak|kalb|kol(u|unu|lar)|bacag|bacak|govde|beden|parmag|kulag|el(i|ini|ler)|dil(i|ini)$|goz(u|unu|ler)|agzi|burnu)/;
 const VUR = /^(saldir|vur(?!ul|gu|gun)|yumrukl|yumruk$|tokat|tekmel|tekme$|bicakl|hancerl|oldur|gebert|dogra(?!m|$)|parcal|des(er|iy|ip|ece|me)|sisle|sapl|saplar|bogar|bogu(yor|p|s)|bogaca|bogmak|bogaz(l|liy)|kes(er(im|iz)?$|iyor|ip|ece|mek|mey|tim|sin$|erek)|infaz|idam|hakla(r|y|m)|bic(er|iy|ip|ec|mek))/;
+// Yalnız yaşayan dünyada (niyetMetni) "vur" sayılan sözler. Dövüş, dövme, demir dövmek saldırı değil.
+const DOV = /^(dov(er(im|iz)?|uyor(um|uz)?|up|ecegim|ecegiz|ecem|eyim|elim|dum|duk|mek)?|avla(r(im|iz)?|yip|yacagim|yayim|yalim|mak|dim)?|avliyor(um|uz)?)$/;
+const DOVULEN = /^(demir|celik|bakir|tunc|gumus|altin|metal|hamur|nal|yun)(i|u)?$/;
+export const dovAvla = (soz) => soz.map((w, i) => (DOV.test(katla(w).replace(/[^a-z]/g, '')) && !DOVULEN.test(katla(soz[i - 1])) ? 'vur' : w));
 const UZUVLA = /^(kopar|ayir|ucur|sok(er|uy|up|ec|mek)|patlat|ez(er|iy|ip|ec|mek)|kir(ar|iy|ip|ac|mak)|kes|bol(er|uy|up|ec|mek)|al(ir|iy|ac|mak)$|dagit(ir|iy|ip|ac|mak))/;
 const HEDEFLE = /^(yak(ar|iyor|ac|ip|mak)|firlat|patlat|carp(ar|iy|ip|ac|mak)|ez(er|iy|ip|ec|mek)|itele|at(ar|iy|ac)(im|iz|um|uz|agim)?$|nisan|ates)/;
 const SILAH = /^(ok(u|la|lar)?$|kilic|balta|bicak|hancer|mizrak|gurz|ates|yildirim|simsek|buyu|sihir|lanet|kursun|tas(i)?$)/;
@@ -61,9 +65,40 @@ export function adGecer(t, ad) {
 }
 const enIyi = (t, l) => l.find((x) => adGecer(t, x.ad.split(' ')[0])) ?? l.find((x) => adGecer(t, x.ad));
 
+// Oyuncu bu adlardan birine gidiyor ya da sesleniyor mu: "Rüstem'i bulup konuş", "rüsteme borcunu sor".
+// Yalnız anmak ("Kâmer'e Rüstem'i sor") sayılmaz. digerleri: göz önündekilerin ön adları.
+const BULUR = /^(bul(up|ur|urum|alim|uyorum|ayim)?$|cagir|ariyorum$|arayip$|arayalim$|ararim$|ziyaret|gor(mege|meye|urum|elim|usur|usmek))/;
+const VARIR = /^(seslen|git(?!m[ei])|gid|ugra(?!s)|var(ir|ip|alim)|yuru|kos|yanas|bagir|hitap)/;
+const SORAR = /^(sor(?!u)|soyle|anlat)/;
+export function yaninaGider(eylem, soz, adlar, digerleri = []) {
+  const kacir = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const kucuk = (s) => String(s ?? '').toLocaleLowerCase('tr').trim();
+  const unvan = '(\\s+(abi|abla|usta|efendi|ağa|hanım|bey|amca|teyze|dayı|kardeş))?';
+  for (const ad of adlar) {
+    const a = kacir(kucuk(ad));
+    for (const m of [eylem, soz].map(kucuk)) {
+      const baskasina = digerleri.some((d) => m.startsWith(`${kucuk(d)},`));
+      if (new RegExp(`(^|[.!?]\\s*|(^|\\s)(hey|ey)\\s+)${a}${unvan}\\s*[,!]`, 'u').test(m) || (!baskasina && new RegExp(`,\\s*${a}${unvan}\\s*[.!?]*$`, 'u').test(m))) return true;
+    }
+    const s = sozcukler(ad);
+    for (const c of `${eylem ?? ''}. ${soz ?? ''}`.split(/[.!?;,]/)) {
+      const t = sozcukler(c.replace(/['’]/g, ''));
+      for (let i = 0; i + s.length <= t.length; i++) {
+        if (!s.every((w, j) => (j < s.length - 1 ? t[i + j] === w : t[i + j].startsWith(w)))) continue;
+        const ek = t[i + s.length - 1].slice(s.at(-1).length), arka = t.slice(i + s.length, i + s.length + 5);
+        if (/^(y?[iu])?$/.test(ek) && arka.some((w) => BULUR.test(w))) return true;
+        if (/^y?[ae]$/.test(ek) && (arka.some((w) => VARIR.test(w)) || (arka.some((w) => SORAR.test(w)) && !t.includes('diye') && !digerleri.some((d) => t.some((w) => new RegExp(`^${katla(d)}y?[ae]$`).test(w)))))) return true;
+        if (/^n?[iu]n$/.test(ek) && /^(yanina|evine|dukkanina)$/.test(arka[0] ?? '')) return true;
+        if ((/^y?l[ae]$/.test(ek) || (!ek && arka[0] === 'ile')) && arka.some((w) => /^(konus|gorus)/.test(w))) return true;
+      }
+    }
+  }
+  return false;
+}
+
 // { hedef } ya da { olu } ya da {}
-export function hedefBul(t, { dusmanlar, kisiler, oluler, rolAd, secili, savas }) {
-  const ad = enIyi(t, dusmanlar) ?? enIyi(t, kisiler) ?? kisiler.find((x) => adGecer(t, rolAd(x)));
+export function hedefBul(t, { dusmanlar, kisiler, oluler, rolAd, secili, savas, tarifli }) {
+  const ad = enIyi(t, dusmanlar) ?? enIyi(t, kisiler) ?? tarifli ?? kisiler.find((x) => adGecer(t, rolAd(x)));
   if (ad) return { hedef: ad, adiyla: true };
   const olu = enIyi(t, oluler); if (olu) return { olu };
   const sec = [...dusmanlar, ...kisiler].find((x) => x.id === secili);

@@ -3,7 +3,7 @@ import { YER_TURLERI, rol } from '../web/ortak/katalog.mjs';
 import { tohumlu } from '../web/ortak/tohum.mjs';
 import { uzaklik } from './dunya.mjs';
 import { ekle, buyukHarf } from './dil.mjs';
-import { sozcukler, katla, HIRSIZLIK } from './niyet.mjs';
+import { sozcukler, katla, HIRSIZLIK, dovAvla } from './niyet.mjs';
 import { rutinde } from './kasaba.mjs';
 import { ADLAR, DUKKANLAR } from './parcalar.mjs';
 import { halk, yasarMi, fiyatBul, soylentiEkle, SATIS } from './yasayan.mjs';
@@ -70,6 +70,7 @@ const buraya = (m, y) => (m.kayit.soylentiler ?? []).filter((s) => s.hedef === y
 
 // duzey büyüdükçe önemsiz ayrıntı düşer
 function yaz(m, duzey) {
+  m.kisiKayitlari();
   const y = m.yer(), k = m.kayit, hepsi = halk(y), ad = (id) => { const q = hepsi.find((x) => x.id === id) ?? (y.oluler ?? []).find((x) => x.id === id); return q ? ilkAd(q) : null; };
   const soylenti = buraya(m, y), l = ['GİZLİ BİLGİ: sırları, gerçek işleri, yalanları ve söylentinin aslını oyuncuya söyleme; oyunla, ipucuyla ortaya çıksın.'];
   const uzun = [80, 60, 45, 34, 26][duzey];
@@ -79,6 +80,7 @@ function yaz(m, duzey) {
     const bildik = (q.bilir ?? []).find((b) => soylenti.some((s) => s.id === b.soylenti)) ?? (duzey < 1 ? q.bilir?.[0] : null);
     const akil = duzey < 3 ? (q.hafiza ?? []).slice(duzey < 1 ? -2 : -1) : [];
     l.push(`- ${q.ad} [id ${q.id}], ${isAdi(q)}, ${q.huy}, ${tavirKisa(m.tavirOf(q))}` + [
+      !q.tanindi && `; adı bilinmiyor, tarifi: ${q.tarif}`,
       q.istek && `; ister: ${kes(q.istek, uzun)}`,
       !q.istek && q.dert && `; derdi: ${kes(q.dert, uzun)}`,
       bag.length && `; ${bag.join(', ')}`,
@@ -120,14 +122,18 @@ export function ustaBilgisi(masa) {
 
 export const YASAYAN_KURAL = `YAŞAYAN HALK ("GİZLİ BİLGİ" bölümüne göre oynat)
 - Herkesin kendi işi ve derdi var: oyuncunun sorusundan önce kendi işini düşünür. Birbirlerini adıyla anar, laf atar.
+- Yer değişmedikçe başka yere varıldığını ya da buradakilerin geride kaldığını anlatma.
 - Sırrı hemen söylemez, ipucu verir; ancak gerçekten sıkıştırılır ya da güveni kazanılırsa açar. Yalana yatkın olan yalan söyler.
 - Yalnız GÖZ ÖNÜNDE olanlar konuşur; UZAKTAKİ ancak anılır (sahneye gelecekse aynı adla "kisi_ekle" yaz).
+- Soru sorulunca kişi bilgi verir ya da neden vermediği belli olur. Zar tuttuysa ya da belgeye, eşyaya bakıldıysa cevap somuttur (sayı, ad, yer, sebep), "satırlar var" gibi boş tarif yasak. Uydurduğun somut bilgiyi "not" ile yaz. Kişi az önce dediğinin tersini söylemez.
+- Anlatıda iş yapan, konuşan herkes GÖZ ÖNÜNDE listesinden olur; başkası gerekiyorsa "kisi_ekle" yaz.
+- Adı bilinmeyeni anlatıda tarifiyle an; kişiler adını doğal yerde söyler, söyleyince "tanis" yaz.
 - "tavir"da "kisi" kasabalının id'sidir (oyuncununki değil); adının yanındaki [id ...] ile eşleştir.
 - Söylenti: konuşma yaklaşınca bir kişinin ağzından uydur; her tur değil, açık söylenti 3'ü geçtiyse hiç. Yeni tuhaf olay ya da gizem anlatan olursa aynı cevapta "soylenti" olayını yaz; olaysız söylenti anlatılmaz. "gercek": adlı birinin sakladığı iş, zarar gören ya da çıkar sağlayan biri, orada bulunacak somut iz ya da seçim; "yankıydı, rüzgârdı, yanlıştı" yasak. Örnek: "Hancı Suna kilerde kaçak tuz saklıyor; eşikteki beyaz izi gören tahsildar sus payı alıyor." Söz çarpıtabilir. Fare, kayıp koyun gibi bayat iş yok.
 - "soylenti_bitti": ilk iz yetmez. İşi kimin, neden yaptığı oyuncuya açıkça söylendi ya da gösterildiyse aynı cevapta yaz; yalnız iz bulunduysa söylenti açık kalır.
 - Replikteki sözü anlatıda tırnakla tekrarlama.
 - Alışverişte satin_al yaz; fiyatı oyun keser, ayrıca "altin" ya da "esya" yazma.
-Ek olaylar: {"tur":"soylenti","metin":"duyulan söz","gercek":"işin aslı","hedef":"<listedeki yer id>","anlatan":"<kişi id>"}  {"tur":"soylenti_bitti","id":"<söylenti id>"}  {"tur":"sir_acildi","id":"<sır id>"}  {"tur":"dert_bitti","id":"<dert id>"}  {"tur":"satin_al","kim":"<oyuncu id>","dukkan":"<dükkân id>","mal":"mal adı"}`;
+Ek olaylar: {"tur":"tanis","kisi":"<kişi id>"}  {"tur":"soylenti","metin":"duyulan söz","gercek":"işin aslı","hedef":"<listedeki yer id>","anlatan":"<kişi id>"}  {"tur":"soylenti_bitti","id":"<söylenti id>"}  {"tur":"sir_acildi","id":"<sır id>"}  {"tur":"dert_bitti","id":"<dert id>"}  {"tur":"satin_al","kim":"<oyuncu id>","dukkan":"<dükkân id>","mal":"mal adı"}`;
 
 // ---------------------------------------------------------------- hazır söylentiler
 // {Y} hedef yerin adı, {A} {B} kişi adı; ':de' gibi ek ekle() ile takılır. a, b: kişinin işi (metinde de o işle anılır).
@@ -272,7 +278,7 @@ export function niyetMetni(m, metin) {
   if (!metin || !yasarMi(m.kayit)) return metin;
   const t = (alisverisArtigi(m, metin) ?? metin).split(/\s+/);
   for (const kok of UZUN_MAL) for (let i = t.length - kok.length; i >= 0; i--) if (kok.every((k, j) => sozcukler(t[i + j] ?? '')[0]?.startsWith(k))) t.splice(i, kok.length);
-  return t.join(' ');
+  return dovAvla(t).join(' ');
 }
 
 // Mal adının belirtme hâli. Cins isimde kesme olmaz: fıçıyı, takımını, sandığı.
@@ -340,12 +346,20 @@ export function sozTekrari(anlati, replikler) {
   return (sonuc + metin.slice(son)).trim() || metin;
 }
 
+// Replikte kendi adı yalnız kendini tanıtıyorsa geçer: "Adım X", "Ben X, ...", "X derler", "Bana X de", tek başına ad.
+function tanitiyor(soz, q) {
+  const ad = `(?:${[q.ad, ilkAd(q)].map(katla).join('|')})`;
+  const kalip = new RegExp(`\\b(adim|ismim|adima|ismime)\\b.*\\b${ad}\\b|^ben ${ad}(?: \\p{L}+)?(?=\\s*(?:,|$))|\\b${ad}( \\p{L}+)? derler\\b|\\bderler bana ${ad}\\b|\\bbana ${ad} (de|deyin|diyebilirsin|diyebilirsiniz)$|^(ben )?${katla(q.ad)}$|^${ad}$`, 'u');
+  return String(soz).split(/[.!?…;]+/).map((c) => katla(c).trim()).filter((c) => new RegExp(`\\b${ad}\\b`).test(c)).every((c) => kalip.test(c));
+}
+
 // Yapay zekâsız ustanın cevabını düzeltir: çift nokta, tekrar eden tam ad, kendinden üçüncü ağızla söz eden replik.
-export function duzelt(m, c, s) {
+// soruldu: oyuncu ad sorduysa kişi adını dilediği gibi söyler.
+export function duzelt(m, c, s, soruldu = false) {
   const y = m.yer(), kisiler = [...halk(y), ...(y.oluler ?? [])];
   c.replikler = c.replikler.map((r) => {
     const q = kisiler.find((x) => x.ad === r.kim);
-    return { ...r, soz: q && adGeciyor(r.soz, q) ? s('kendi-soz', ['Gerisini sen de görüyorsun.', 'Bunu benden duymuş olma.', 'Daha fazlasını sorma.', 'İşin aslı karışık.']) : ikiNokta(r.soz) };
+    return { ...r, soz: q && !soruldu && adGeciyor(r.soz, q) && !tanitiyor(r.soz, q) ? s('kendi-soz', ['Gerisini sen de görüyorsun.', 'Bunu benden duymuş olma.', 'Daha fazlasını sorma.', 'İşin aslı karışık.']) : ikiNokta(r.soz) };
   });
   c.anlati = tekrarAd(ikiNokta(c.anlati), kisiler.map((q) => q.ad));
   return c;

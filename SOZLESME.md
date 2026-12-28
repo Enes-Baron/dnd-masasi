@@ -24,6 +24,10 @@ Yeni masalar `surum: 3` ile açılır. Sürüm 1 ve 2 kayıtların dünyası, ad
 
 **Başka yerin halkı.** Başka bir yerde yaşayan kişi (tam adı ya da tek adaylı ilk adı) burada replik veremez; buradaki adaş kazanır, aynı cevapta `kisi_ekle` ile geliyorsa replik kalır.
 
+**Tanışma.** `kayit` gerçek adı tutar; `gorunum()`, olaylar ve hata metinleri tanınmayanın adı yerine `kisi.tarif`i gösterir (bir kez verilir, saklanır). Oyuncu satırı ve replik metni değişmez. `kisi.tanindi` şunlarla olur: `{"tur":"tanis","kisi":id}`, görünen replikte adın geçmesi, adını soranın reddedilmeden cevap alması, karakter kartında adın yazması. Eski sürüm 3 kaydı bir kez geçirilir (`kayit.tanisma`). Usta `kim`, `kisi`, `kisi_ekle.ad` alanına tarif yazarsa kişiye eşlenir.
+
+**Sahneye gelme.** Oyuncu uzaktaki birine gider ya da seslenirse (dövüş dışında) o kişi usta çağrılmadan `kisiler`e geçer; yalnız anmak getirmez.
+
 **Kasaba.** `oyun/kasaba.mjs` saf üreticidir, `oyun/parcalar.mjs` hazır listelerdir. Aynı girdi aynı çıktıyı verir, masaya dokunmaz:
 `kasabaKur(tohum, yer, {soylentiler=[], son=[]}) → {kisiler, dukkanlar, sirlar, dertler, kullanilan}`
 - `yer`: `yerUret` çıktısı. `son`: yakında kullanılmış parça kimlikleri, elden geldiğince seçilmez. `kullanilan`: bu kasabada seçilenler.
@@ -53,3 +57,7 @@ Yeni masalar `surum: 3` ile açılır. Sürüm 1 ve 2 kayıtların dünyası, ad
 **Ölüm.** Oyuncu bir kasabalıyı öldürürse kardeş, evli, anne, baba, çocuk bağlılarının tavrı 50 düşer, düşmanınınki 10 artar (ikisi de ayrıca tanık cezası almaz). Sahibi ölen dükkân kapalı kalır.
 
 **Ekrana giden.** `gercek`, `sir`, `sirlar`, `dertler`, `yalanci`, `istek`, `bilir`, `rutin`, `uzakta` ekrana **hiç gitmez** (tarayıcıdan bakılıp öğrenilmesin). Giden: `d.soylentiler:[{id, metin, hedefAd, hedef, gun, durum}]`, `d.yer.dukkanlar:[{id, ad, sahipAd, acik, mal}]`, `d.yer.nufus`, `d.hava`, `d.yer.kisiler[].is` (meslek kimliği: `demirci`, `terzi`...; yalnız sürüm 3).
+
+**Yazıyla yolculuk** (`oyun/yolculuk.mjs`). Eylem kutusuna yazılan bilinen ya da komşu yer ("Vade Kuyu'ya git", "hana dön", "kuzeybatıya yürü") haritadaki `git` ile aynı yoldan yürür: zar yok, süre, yol kesilmesi, engeller ve `yol` olayı aynıdır. Konuşma sözü taşımaz. Nereye olduğu belli değilse ("yola devam ediyorum") yer değişmez, usta yol ayrımını söyler, öneriler komşu yerlerdir.
+
+**Zar.** Günlük fiil (sor, konuş, bak, git...) emir, mastar, geniş ya da şimdiki zamanda şans zarıdır; beceri fiili kendi niteliğine gider; tanınmayan iş Bilgelik 11 ister.

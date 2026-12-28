@@ -2,10 +2,9 @@
 import { Figur, karis, koyu, acik, TAU } from './kalip.js';
 import { tohumlu } from '../ortak/tohum.mjs';
 import { yaratik, rol, sinif } from '../ortak/katalog.mjs';
+import { TENLER, SACLAR, rolGorunus } from '../ortak/gorunus.mjs';
 import { esyaKoy, solEsya, kalkanKoy, TUT, TUTUS, DEMIR, KOYUDEMIR, AHSAP, ALTIN, DERI } from './esya.js';
 
-const TENLER = ['#f0c8a4', '#e6b48c', '#d69c72', '#bd8058', '#94603f', '#6c442f'];
-const SACLAR = ['#2a2023', '#4a3024', '#6e4427', '#9c5a2c', '#c98f46', '#a83c24', '#8d8a88'];
 const KUMASLAR = ['#d9cdb2', '#b8a888', '#8f9a86', '#a67a5a', '#7e8ea0', '#c2b089'];
 const IRK = {
   insan: {}, elf: { ten: ['#f3dcc2', '#dfc0a0', '#a8765a'], kulak: 1.25, boy: 1.05, ince: .9, sac: ['#e8d49a', '#dcdcd6', '#5a3a28', '#7a9a8c'] },
@@ -265,11 +264,11 @@ function kafaYap(h, o, e, K, r) {
 // ---- kapılar ----
 const sadeSac = (r) => r.sec(SACLAR);
 export function rolModel(id, tohum) {
-  const q = rol(id) ?? rol('koylu'), r = tohumlu(`rol|${id}|${tohum}`), kiz = r.sans(.45) && !['nine', 'dede', 'kesis'].includes(q.id) || q.id === 'nine', e = { ...q.ek };
-  const ten = r.sec(TENLER), yas = e.yasli || r.sans(.12), renk = karis(q.renk, r.sec(['#a04a3a', '#3f6a8a', '#5f7f4a', '#c09a50', '#6a4a7a']), r.ara(0, .28));
-  return insan({ tohum: `${id}|${tohum}`, ten, sac: yas ? r.sec(['#d8d4cc', '#a8a5a2']) : sadeSac(r), renk, kiyafet: q.kiyafet, bas: q.bas, el: q.el, ek: e, kambur: e.kambur ? .6 : 0, kas: e.kas ? 1.25 : r.ara(.94, 1.08), ince: kiz ? .9 : 1, gobek: e.gobek,
-    sacTip: kiz ? r.sec(['uzun', 'topuz', 'orgu', 'atkuyrugu', 'kabarik']) : q.id === 'kesis' ? 'kel' : r.sec(['kisa', 'kisa', 'daginik', 'kabarik', 'kel']), sakal: kiz || q.id === 'cocuk' ? 0 : q.id === 'dede' || q.id === 'buyucu' ? 2 : r.sans(.42) ? 1 : 0, biyik: !kiz && q.id !== 'cocuk' && r.sans(.25),
-    on: q.id === 'asci' ? '#f0eadc' : q.id === 'hanci' ? '#cbbd9e' : undefined, basRenk: ['buyucu', 'cadi', 'kahin', 'avci', 'hirsiz', 'casus', 'tarikat'].includes(q.id) ? koyu(renk, .08) : undefined, kafa: q.id === 'cocuk' ? 1.25 : 1, boy: (e.boy ?? 1) * r.ara(.95, 1.05), tugVar: q.id === 'sovalye' });
+  const q = rol(id) ?? rol('koylu'), g = rolGorunus(id, tohum), e = { ...q.ek };
+  const renk = karis(q.renk, g.renkEk, g.renkOran);
+  return insan({ tohum: `${id}|${tohum}`, ten: g.ten, sac: g.sac, renk, kiyafet: q.kiyafet, bas: q.bas, el: q.el, ek: e, kambur: e.kambur ? .6 : 0, kas: g.kas, ince: g.kadin ? .9 : 1, gobek: e.gobek,
+    sacTip: g.sacTip, sakal: g.sakal, biyik: g.biyik,
+    on: q.id === 'asci' ? '#f0eadc' : q.id === 'hanci' ? '#cbbd9e' : undefined, basRenk: ['buyucu', 'cadi', 'kahin', 'avci', 'hirsiz', 'casus', 'tarikat'].includes(q.id) ? koyu(renk, .08) : undefined, kafa: q.id === 'cocuk' ? 1.25 : 1, boy: (e.boy ?? 1) * g.boy, tugVar: q.id === 'sovalye' });
 }
 export function oyuncuModel(k) {
   const s = sinif(k.sinif), g = s.gorunus, q = IRK[k.irk] ?? {}, y = gorunusOku(k.gorunus), r = tohumlu(`oyuncu|${k.id}|${k.ad}`), e = { ...g.ek };

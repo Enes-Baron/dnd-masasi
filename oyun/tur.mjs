@@ -23,8 +23,46 @@ const eylemMi = (w, son) => w.length > 3 && !ISIM.test(w) && (/(r[iu][mz]|yor(um
 const TEHDIT = /\b(oldur\w*|gebert\w*|keserim|pisman|yoksa|acimam\w*|son (uyari|sans)\w*|dayak|kafani|canini \w+|kemiklerini|tehdit\w*|yakarim|elimde kal\w*)\b/;
 const IKNA = /\b(lutfen|ne olur|nolur|rica|yalvar\w*|yardim et\w*|izin ver\w*|birak(in)? \w*|indirim\w*|ucuz\w*|anlas(alim|ma\w*)|bize katil\w*|benimle gel\w*|guven\w*|soz veriyor\w*|yemin\w*|ikna\w*|ver (bana|sunu|onu)|bana ver\w*|teklif\w*|karsilig\w*|inan bana|bana inan\w*)\b/;
 
+// ---- yaşayan dünya: emir, mastar, geniş ve şimdiki zaman ----
+// ağız ekleri: soracam, gidecem, bakcam, konuşucam, diyom, soruyoz
+const EK = '(y?[aeiu]?c[ae](m|z|n)|y?[iu]?yo(m|z|n)|y?(in|iniz|un|unuz|sin|sun|ayim|eyim|alim|elim|acagim|ecegim|acagiz|ecegiz|acak|ecek|up|ip)|mak|mek|maya|meye|mayi|meyi|y?[aeiu]?r(im|iz|um|uz)?|[iu]?yor(um|uz|sun)?)?';
+const cek = (kokler) => new RegExp(`^(${kokler})${EK}$`);
+const GUNDELIK = cek('konus|sor|bak|gor|oku|ist[ei]?|goster|birak|dinl[ei]?|bul|al|ver|soyl[eiu]?|seslen|anlat|bekl[ei]?|otur|gi[td]|gel|don|yuru|yonel|uzaklas|dile|di|de|kalk|gir|cik|gec|dur|yaklas|selaml[ai]?|gulums[ei]?|tut|koy|ac|kapa|kapat|yak|giy|tak|uyu|yaz|ode|uzat|ic|ye|yi|dolas|gez|kos|sus|dusun|ugra|cagir|doldur|topla|temizl[ei]?|dinlen|ilerl[ei]?|yollan|var|ulas|in|karsil[ai]?|tanis');
+const BECERI = [
+  [cek('kir|kaldir|devir|devr|yik|parcal[ai]?|sirtl[ai]?|omuzl[ai]?|ittir|it|surukl[ei]?|kopar|zorl[ai]?|cek|buk'), 'beden', 'guc', 13, 'Gücü yetecek mi'],
+  [cek('tirman|atl[ai]?|zipl[ai]?|sicr[ai]?|hopl[ai]?|yuz'), 'beden', 'cev', 12, 'Ayağını sağlam basacak mı'],
+  [cek('ara|ari|incel[ei]?|yokl[ai]?|arastir|kurcal[ai]?|esel[ei]?'), 'ara', 'bil', 11, 'Gözden kaçanı bulabilecek mi'],
+  [cek('tekmel[ei]?|tekme'), 'beden', 'guc', 13, 'Gücü yetecek mi'],
+  [cek('dov'), 'beden', 'guc', 13, 'Karşısındakine gücü yetecek mi'],
+  [cek('avl[ai]?|koval[ai]?'), 'beden', 'cev', 12, 'Yetişebilecek mi'],
+  [cek('iyilestir'), 'sifa', 'bil', 12, 'Eli yarayı tanıyor mu'],
+];
+const DOLGU = /^(simdi|hemen|artik|once|sonra|biraz|lutfen|bari|bakalim|be|ya|bir)$/;
+const CALGILI = /^(kapi|zil|can|sarki|turku|ezgi|melodi|muzik|saz|lavta|ud|udu|davul|flut|kaval|islik)/;
+const SORU = /^(ne|neler|neyi|neyin|nedir|neden|nicin|niye|naber|napi\w*|nere\w*|nerde\w*|nasil\w*|kim|kimi|kime|kimin|kimde|kimden|kimle|kimsin\w*|kimdir|kac|kaca|hangi\w*|m[iu](yim|yum|yiz|yuz|sin|sun|siniz|sunuz|dir|dur)?)$/;
+const CAL = cek('al'), AT = cek('at|firlat'), KAC = cek('kac'), ZORLA = cek('ac|sok|gir|kir|it|cek|al|kapat'), EDIM = cek('et|ed'), CIKIS = cek('cik');
+const BIRININ_SEYI = /^(kese|cuzdan|para|altin|altinlar|anahtar)(sini|sunu|ini|ni|larini)$/;
+const TIRMANILIR = /^(agaca|catiya|duvara|dama|kayaya|kayaliga|direge|surlara|yamaca|bacaya)$/;
+// Ana fiil son sözcüktür; "kırmak istiyorum" gibilerde bir önceki mastar. null: tanınmadı
+function yasayanFiil(t) {
+  const l = t.filter((w) => !DOLGU.test(w)); if (!l.length) return { kucuk: true };
+  let bas = l.at(-1); const once = l.at(-2) ?? '', duz = l.join(' ');
+  if (/\b(izin|izni|indirim|yardim)\w*( \w+){0,2} ist\w*$/.test(duz)) return { q: ['soz', 'kar', 12, 'Sözü geçecek mi'] };
+  if (/^(ist[ei]|calis|dene)/.test(bas) && /m[ae]([ky]|g[ae])[aeiu]?$/.test(once)) bas = once;
+  if (/^cal(in|ayim|alim)?$/.test(bas) && !l.some((w) => CALGILI.test(w))) return { q: ['gizli', 'cev', 14, 'Eli yakalanmadan iş görecek mi'] };
+  if (CAL.test(bas) && (l.includes('cebinden') || l.some((w) => BIRININ_SEYI.test(w)))) return { q: ['gizli', 'cev', 14, 'Eli yakalanmadan iş görecek mi'] };
+  if (l.includes('zorla') && ZORLA.test(bas)) return { q: ['beden', 'guc', 13, 'Gücü yetecek mi'] };
+  if (CIKIS.test(bas) && l.some((w) => TIRMANILIR.test(w))) return { q: ['beden', 'cev', 12, 'Tutunabilecek mi'] };
+  if (AT.test(bas) && l.some((w) => /^(tas|tasi|ok|mizrak|bicak|balta)$/.test(w))) return { q: ['beden', 'cev', 12, 'İsabet ettirebilecek mi'] };
+  if (KAC.test(bas) && (bas !== 'kac' || l.length === 1 || /[dt][ae]n$/.test(once))) return { q: ['beden', 'cev', 12, 'Yakayı kurtarabilecek mi'] };
+  if (EDIM.test(bas) && once === 'kontrol') return { q: ['ara', 'bil', 11, 'Gözden kaçanı bulabilecek mi'] };
+  for (const w of [bas, ...l.filter((x) => /[iu]p$/.test(x))]) for (const [re, ...q] of BECERI) if (re.test(w)) return { q };
+  if (EDIM.test(bas) && /^(tesekkur|devam|kabul|veda|sohbet|selam|tamam|red|itiraz|dua|merak|ozur|af|davet)$/.test(once)) return { kucuk: true };
+  return GUNDELIK.test(bas) || l.some((w) => SORU.test(w)) ? { kucuk: true } : null;
+}
+
 // {yuz:20|10, is, beceri, zorluk, neden, kaynak}. Tanınmayan iş reddedilmez, 20'lik zara gider.
-export function isBelirle({ eylem = '', soz = '' }, muhatap = false) {
+export function isBelirle({ eylem = '', soz = '' }, muhatap = false, yasayan = false) {
   const s = ciplak(eylem), t = s.filter((w) => !OLUMSUZ.test(w)), duz = s.join(' '), y20 = (is, beceri, zorluk, neden, kaynak = 'eylem') => ({ yuz: 20, is, beceri, zorluk, neden, kaynak });
   let kucuk = null;
   if (s.length) {
@@ -35,8 +73,10 @@ export function isBelirle({ eylem = '', soz = '' }, muhatap = false) {
     if (/\biz(i|ini|leri|lerini)? (sur|takip)/.test(duz)) return y20('ara', 'bil', 12, 'İzi kaybetmeden sürebilecek mi');
     for (const [re, ...q] of BILINEN) if (t.some((w) => re.test(w))) return y20(...q);
     if (n.buyu) return y20('buyu', 'zek', 14, 'Büyüyü tutabilecek mi');
+    const y = yasayan ? yasayanFiil(t) : null;
+    if (y?.q) return y20(...y.q);
     const fiil = s.filter((w, i) => eylemMi(w, i === s.length - 1));
-    if (fiil.length ? !fiil.every((w) => KUCUK.test(w)) : !s.some((w) => KUCUK.test(w))) return y20('genel', 'cev', 13, 'Becerebilecek mi');
+    if (!y?.kucuk && (fiil.length ? !fiil.every((w) => KUCUK.test(w)) : !s.some((w) => KUCUK.test(w)))) return y20('genel', ...(yasayan ? ['bil', 11] : ['cev', 13]), 'Becerebilecek mi');
     kucuk = { yuz: 10, is: 'kucuk', neden: 'Şans zarı', kaynak: 'eylem' };
   }
   const u = katla(soz).replace(/[^a-z0-9]+/g, ' ');

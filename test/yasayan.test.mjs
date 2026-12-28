@@ -54,7 +54,11 @@ test('ekrana sır sızmaz, düşman olmuş kasabalıyla da', () => {
   assert.ok(gizli.length > 3);
   for (const s of gizli) assert.ok(!json.includes(JSON.stringify(s).slice(1, -1)), s);
   assert.ok(d.yer.kisiler.every((q) => q.is) && d.hava && d.soylentiler[0].hedefAd);
-  for (const dk of d.yer.dukkanlar) assert.ok(halk(y).some((q) => q.ad === dk.sahipAd));
+  const sahipler = () => m.gorunum().yer.dukkanlar.map((dk) => [dk.sahipAd, halk(y).find((q) => q.id === y.dukkanlar.find((x) => x.id === dk.id).sahip)]);
+  const kucuk = (s) => s.toLocaleLowerCase('tr');       // ekran tarifin baş harfini büyütür
+  for (const [ekran, q] of sahipler()) assert.equal(kucuk(ekran), kucuk(q.tanindi ? q.ad : q.tarif));
+  for (const [, q] of sahipler()) q.tanindi = true;
+  for (const [ekran, q] of sahipler()) assert.equal(ekran, q.ad);
 });
 test('bekleyen söylenti yer kurulurken yerleşir', () => {
   const m = kur();

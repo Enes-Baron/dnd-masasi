@@ -9,6 +9,7 @@ import { grupHazirla, grupBilgi } from './dunya.mjs';
 import { yasarMi } from './yasayan.mjs';
 import { ustaBilgisi, YASAYAN_KURAL, soylentiUydur, satinAl, sirBul, ipucuSoz, derttenKonus, varisIzi, duzelt, niyetMetni, biliniyor, yeniBilgi, adGeciyor, soylentiIstegi, izIstegi } from './bilgi.mjs';
 import { bolgeler } from '../web/ortak/bolge.mjs';
+import { tarifleBul, adiniSorar } from './tanisma.mjs';
 
 export const tavirSoz = (t) => (t <= -60 ? 'can düşmanı' : t <= -25 ? 'düşmanca' : t < -8 ? 'soğuk' : t < 20 ? 'mesafeli' : t < 50 ? 'sıcak' : 'sadık dost');
 export const saatSoz = (s) => (s < 5 ? 'gece yarısı' : s < 8 ? 'şafak' : s < 12 ? 'sabah' : s < 17 ? 'öğleden sonra' : s < 20 ? 'gün batımı' : 'gece');
@@ -221,7 +222,7 @@ export function kuralliUsta(m, is) {
   if (olay && c.karar !== 'saldiri') c.anlati += ' ' + olay;
   laf(m, is, c);
   c.replikler = c.replikler.slice(0, 6);
-  return yasarMi(m.kayit) ? duzelt(m, c, (durum, liste) => sec(m, durum, liste)) : c;
+  return yasarMi(m.kayit) ? duzelt(m, c, (durum, liste) => sec(m, durum, liste), [is, ...l].some((h) => adiniSorar(`${h.eylem ?? ''} ${h.soz ?? ''}`))) : c;
 }
 function tekHamle(m, is) {
   const kucuk = is.zar?.yuz === 10, sonuc = kucuk ? null : sonucu(is), p = is.oyuncu;       // d10 küçük iştir, zarsız sayılır
@@ -257,8 +258,9 @@ function kuralliCekirdek(m, is) {
   const olaylar = [], replikler = [], v = (anlati, ek = {}) => ({ anlati, olaylar, replikler, oneriler: oneri(y, r), ...ek });
   const de = (x, soz) => { replikler.push({ kim: x.ad, soz }); };
   const s = (durum, liste) => sec(m, durum, liste), de_ = (x, durum, liste) => de(x, s(durum, liste));
-  const kisi = y.kisiler.find((x) => e.includes(x.ad.split(' ')[0].toLocaleLowerCase('tr'))) ?? y.kisiler.find((x) => e.includes((rol(x.rol)?.ad ?? '-').toLocaleLowerCase('tr'))) ?? (y.kisiler.length ? r.sec(y.kisiler) : null);
-  const tanik = y.kisiler.filter((x) => x !== kisi), an = kisi && `${kisi.ad} (${rol(kisi.rol)?.ad.toLocaleLowerCase('tr')})`, P = p && ekle(p.ad, 'in');
+  if (yasarMi(k)) m.kisiKayitlari();
+  const kisi = y.kisiler.find((x) => e.includes(x.ad.split(' ')[0].toLocaleLowerCase('tr'))) ?? (yasarMi(k) ? tarifleBul(eylem, y.kisiler) : null) ?? y.kisiler.find((x) => e.includes((rol(x.rol)?.ad ?? '-').toLocaleLowerCase('tr'))) ?? (y.kisiler.length ? r.sec(y.kisiler) : null);
+  const tanik = y.kisiler.filter((x) => x !== kisi), an = kisi && (yasarMi(k) && !kisi.tanindi ? kisi.ad : `${kisi.ad} (${rol(kisi.rol)?.ad.toLocaleLowerCase('tr')})`), P = p && ekle(p.ad, 'in');   // tanınmayanda ad yerine tarif görünür
   if (is.acilis) return v(`${y.ad}. ${k.basla.metin}`);
   if (tip === 'varis') {
     const anlati = varis(m, y);
@@ -307,6 +309,10 @@ function kuralliCekirdek(m, is) {
   if (niyet === 'saldir' && !n.saldiri && (n.nesne || n.soz)) niyet = n.nesne ? 'tirman' : 'tehdit';
   if (yasarMi(k) && !is.sozlu && (PARASIZ.test(katla(eylem)) || APARMA.test(katla(eylem)))) niyet = 'cal';
   if (is.sozlu && niyet !== 'tehdit' && niyet !== 'ikna') niyet = niyet === 'saldir' ? 'tehdit' : 'sor';       // yalnız konuştuysa yapmadığı işi ona yaptırma
+  if (yasarMi(k) && (!zar || zar.yuz === 10) && kisi && !n.saldiri && !y.dusmanlar.length && adiniSorar(`${eylem}`)) {
+    de(kisi, `Adım ${kisi.ad}.`);
+    return v(s('ad-sor', [`${an} bir an tartıyor, sonra cevap veriyor.`, `${an} başını kaldırıp seni süzüyor.`, `${an} elindeki işi bırakıyor.`]));
+  }
   if (!zar) {
     if (niyet === 'saldir' && y.dusmanlar.length) { const d = y.dusmanlar[0]; return v(s('saldir-dusman', [
       `${p.ad} ilk hamleyi yapıyor. ${d.ad} karşılık vermek için dönüyor.`,
