@@ -3,6 +3,7 @@ import { tohumlu, gurultu } from '../web/ortak/tohum.mjs';
 import { altigenUzak } from '../web/ortak/altigen.mjs';
 import { BIYOMLAR, YARATIKLAR, YER_TURLERI, rol as rolBul } from '../web/ortak/katalog.mjs';
 import { buyukHarf } from './dil.mjs';
+import { baslangicSec } from './baslangic.mjs';
 
 export const BILINEN = 14; // bu yarıçapın dışı hiçbir haritada yok
 const BOLGE = 9;
@@ -55,10 +56,10 @@ export const uzaklik = altigenUzak;
 // surum 1: ilk masaların sık dünyası, kayıtları bozulmasın diye durur. surum 2: yerleşimler seyrek, adlar çeşitli.
 export function yerUret(tohum, x, y, surum = 2) {
   const r = tohumlu(`${tohum}|y|${x}|${y}`), b = bolge(tohum, x, y), uzak = Math.hypot(x, y);
-  if (x === 0 && y === 0) return { id: '0,0', x, y, biyom: 'kul', bolge: 'Közdiyar', tur: 'han', ad: 'Son Ocak Hanı', tehdit: 1 };
+  if (surum < 3 && x === 0 && y === 0) return { id: '0,0', x, y, biyom: 'kul', bolge: 'Közdiyar', tur: 'han', ad: 'Son Ocak Hanı', tehdit: 1 };
   const g = gurultu(tohum + 'g', x / 3.1, y / 3.1);
   let biyom = g > .8 ? 'orman' : g < .2 ? 'dag' : b.biyom;
-  if (uzak < 4) biyom = r.sec(['kul', 'kul', 'ova', 'orman']);
+  if (surum < 3 && uzak < 4) biyom = r.sec(['kul', 'kul', 'ova', 'orman']);
   const dis = uzak > BILINEN;
   const agirlik = dis
     ? { yaban: 8, harabe: 4, magara: 3, taslar: 3, mezarlik: 1, kamp: 1, kule: 1, tapinak: 1, koy: .5, sehir: .2 }
@@ -66,6 +67,7 @@ export function yerUret(tohum, x, y, surum = 2) {
   if (surum > 1) agirlik.yaban = dis ? 34 : 21;
   let t = r() * Object.values(agirlik).reduce((a, c) => a + c, 0), tur = 'yaban';
   for (const [k, a] of Object.entries(agirlik)) { if ((t -= a) <= 0) { tur = k; break; } }
+  if (surum >= 3 && x === 0 && y === 0) { const s = baslangicSec(tohum); tur = s.tur; biyom = s.biyom ?? biyom; }
   const h = HECE[r.sans(.75) ? b.hece : r.tam(0, HECE.length - 1)], kok = buyukHarf(surum > 1 ? adKok(r, h, tur) : r.sec(h.on) + r.sec(h.son));
   const ad = tur === 'yaban' ? `${kok} ${r.sec(surum > 1 ? ARAZI[biyom] ?? ARAZI.ova : ['Yolu', 'Düzlüğü', 'Dönemeci', 'Eteği', 'Çatalı', 'Sessizliği'])}` : tur === 'koy' ? kok
     : `${kok} ${{ kasaba: 'Kasabası', sehir: 'Şehri', han: 'Hanı', kale: 'Kalesi', tapinak: 'Tapınağı', kule: 'Kulesi', kamp: 'Kampı', liman: 'Limanı', maden: 'Madeni', mezarlik: 'Mezarlığı', harabe: 'Harabesi', magara: 'Mağarası', taslar: 'Taşları' }[tur]}`;
@@ -98,12 +100,15 @@ export function yerlesim(tohum, yer) {
   return d.map(({ c, ...n }) => n);
 }
 
-export function yerDoldur(tohum, yer, seviye = 1) {
+export function yerDoldur(tohum, yer, seviye = 1, surum = 2) {
   const r = tohumlu(`${tohum}|d|${yer.id}`), t = YER_TURLERI[yer.tur], kisiler = [];
   const roller = [...t.rol];
   for (let i = r.tam(...t.n); i > 0 && roller.length; i--) kisiler.push(kisiUret(`${tohum}|${yer.id}|${i}`, roller.splice(r.tam(0, roller.length - 1), 1)[0]));
-  if (yer.id === '0,0') { kisiler.length = 3; kisiler[0] = kisiUret(tohum + 'hanci', 'hanci', { ad: 'Müzeyyen Külbaşı', tavir: 20, huy: 'geveze', dert: 'ocaktaki son korun sönmesinden korkuyor' }); }
-  return { ...yer, kisiler, dusmanlar: r.sans(t.vahsi ?? 0) ? dusmanSec(r, yer, seviye) : [], nesneler: yerlesim(tohum, yer), notlar: [], itibar: 0, gorulduGun: null };
+  if (surum < 3 && yer.id === '0,0') { kisiler.length = 3; kisiler[0] = kisiUret(tohum + 'hanci', 'hanci', { ad: 'Müzeyyen Külbaşı', tavir: 20, huy: 'geveze', dert: 'ocaktaki son korun sönmesinden korkuyor' }); }
+  // Sürüm 3: sabit hancının adı rastgele de çıkmaz; başlangıç (bayılınca dönülen yer) düşmansızdır.
+  if (surum >= 3) for (const k of kisiler) k.ad = k.ad.replace('Müzeyyen', 'Münevver');
+  const vahsi = r.sans(t.vahsi ?? 0) && !(surum >= 3 && yer.id === '0,0');
+  return { ...yer, kisiler, dusmanlar: vahsi ? dusmanSec(r, yer, seviye) : [], nesneler: yerlesim(tohum, yer), notlar: [], itibar: 0, gorulduGun: null };
 }
 
 export function dusmanSec(r, yer, seviye, kisiSayisi = 2) {
@@ -138,17 +143,21 @@ const HEDEFLER = {
   kizilsancak: [H('Bir köprüyü tutup geçiş parası almak', 'yol', 'bir köprüyü tutup yolu haraca bağladı', 'Yollarda kızıl bez parçaları görülüyor', 'Bir kervan soyuldu'), H('Rakiplerinin kolunu dağıtmak', 'kapisma', 'rakip bir grupla kapıştı', 'Silah satışı arttı', 'İki tarafın adamları hanlarda itişiyor')],
   gecepazari: [H('Gizli pazarı kuracak bir yer edinmek', 'el', 'bir yerde pazarını kurdu', 'Geceleri fenerli arabalar geçiyor', 'Birileri boş ev soruyor'), H('Başkalarının malını elden ele geçirmek', 'kapisma', 'çalıntı bir taç yüzünden başka bir grupla kapıştı', 'Çalıntı mal ucuza satılıyor', 'Alıcılar birbirini kolluyor')],
 };
-const hedefKaydi = (g) => HEDEFLER[g.id][(g.sira ?? 0) % HEDEFLER[g.id].length];
+// Sürüm 3'te Son Ocak diye bir yer yok: o metinlerin karşılıkları.
+const AMAC3 = { kozyiyenler: 'Yanan her ocağın korunu ele geçirmek' };
+const HEDEF3 = { kozyiyenler: { 1: H('Bir yolu kesip kor toplamak', 'yol', 'bir yolu kesti', 'Yol boyunda nöbet ateşleri yanıyor', 'Yolculardan kor isteniyor') } };
+export const grupBilgi = (id, surum) => { const s = GRUPLAR.find((q) => q.id === id); return s && surum >= 3 && AMAC3[id] ? { ...s, amac: AMAC3[id] } : s; };
+const hedefKaydi = (g, surum) => { const i = (g.sira ?? 0) % HEDEFLER[g.id].length; return (surum >= 3 && HEDEF3[g.id]?.[i]) || HEDEFLER[g.id][i]; };
 // Eski kayıtlarda eksik alanlar burada dolar.
-export function grupHazirla(g) { g.sira ??= 0; g.hedef ??= hedefKaydi(g).cumle; return g; }
+export function grupHazirla(g, surum) { g.sira ??= 0; g.hedef ??= hedefKaydi(g, surum).cumle; return g; }
 const haberEkle = (kayit, h) => { kayit.haberler.push({ id: 'h' + tohumlu(`${kayit.tohum}|${kayit.gun}|${h.metin}|${kayit.haberler.length}`).tam(1e5, 9.9e7).toString(36), gun: kayit.gun, itibar: 0, ...h }); if (kayit.haberler.length > 200) kayit.haberler.shift(); };
 
 // Grubun saatini n adım oynatır (eksi: engellendi). Saat dolarsa sonucu dünyaya işler ve yeni hedef seçer.
 export function grupAdimi(m, g, n, r) {
   const k = m.kayit, s = GRUPLAR.find((q) => q.id === g.id); if (!s) return null;
-  grupHazirla(g);
+  grupHazirla(g, k.surum);
   const once = g.saat; g.saat = Math.max(0, Math.min(s.boy, g.saat + n));
-  const h = hedefKaydi(g);
+  const h = hedefKaydi(g, k.surum);
   if (g.saat < s.boy) {
     g.son = g.saat ? h.adimlar[Math.min(h.adimlar.length - 1, Math.floor((g.saat - 1) * h.adimlar.length / (s.boy - 1)))] : '';
     const orta = Math.ceil(s.boy / 2);
@@ -171,7 +180,7 @@ export function grupAdimi(m, g, n, r) {
   } else if (h.sonuc === 'iyilik' && !burada) q.itibar = Math.min(100, q.itibar + 5);
   q.notlar.push(`${k.gun}. gün: ${s.ad} ${olan}.`); q.notlar = q.notlar.slice(-14);
   haberEkle(k, { metin: `${s.ad}, ${q.ad} yakınında ${olan}.`, x, y, yer: q.id, siddet: 3, grup: g.id });
-  g.saat = 0; g.son = ''; g.sira++; g.hedef = hedefKaydi(g).cumle;
+  g.saat = 0; g.son = ''; g.sira++; g.hedef = hedefKaydi(g, k.surum).cumle;
   return { grup: g.id, sonuc: h.sonuc, yer: q.id };
 }
 

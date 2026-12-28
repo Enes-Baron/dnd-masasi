@@ -46,7 +46,7 @@ test('kişi öldürmek tanıkla haber olur', () => {
   assert.ok(m.kayit.savas); m.yarala(y.dusmanlar[0], 999, m.oyuncu(id[0])); assert.ok(m.kayit.haberler.some((h) => /öldürdü/.test(h.metin))); assert.ok(y.itibar < 0); assert.ok(y.kisiler[0].hafiza.length);
 });
 test('yapay zekâsız usta: zar iste, at, sonuç', async () => {
-  const { m, id } = kur(); await m.baslat(); await m.pas(id[1]); await m.eylem(id[0], 'Müzeyyen Külbaşı ikna etmeye çalışırım');
+  const { m, id } = kur(); m.kayit.surum = 2; m.kayit.konum = '0,0'; m.kayit.yerler = {}; delete m.kayit.basla; await m.baslat(); await m.pas(id[1]); await m.eylem(id[0], 'Müzeyyen Külbaşı ikna etmeye çalışırım');
   assert.ok(bek(m, id[0])); assert.ok(m.eylem(id[0], 'koşarım').hata); zarKaynagi((n) => n); await m.zar(id[0]); zarKaynagi();
   assert.ok(!bek(m, id[0])); assert.ok(m.yer().kisiler[0].hafiza.length); assert.equal(m.mesgul, false);
 });

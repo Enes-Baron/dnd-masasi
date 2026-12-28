@@ -5,7 +5,7 @@ import { GRUPLAR, uzaklik } from './dunya.mjs';
 import { ekle, buyukHarf } from './dil.mjs';
 import { niyetOku, riskOku } from './niyet.mjs';
 import { ilgiliAnilar } from './hafiza.mjs';
-import { grupHazirla } from './dunya.mjs';
+import { grupHazirla, grupBilgi } from './dunya.mjs';
 import { bolgeler } from '../web/ortak/bolge.mjs';
 
 export const tavirSoz = (t) => (t <= -60 ? 'can düşmanı' : t <= -25 ? 'düşmanca' : t < -8 ? 'soğuk' : t < 20 ? 'mesafeli' : t < 50 ? 'sıcak' : 'sadık dost');
@@ -14,8 +14,9 @@ export const saatSoz = (s) => (s < 5 ? 'gece yarısı' : s < 8 ? 'şafak' : s < 
 const KURAL = `Sen açık dünyada geçen Türkçe bir masa oyununun ustasısın. Ana hikâye YOK ve sen de dayatma: dünya kendi hâlinde yaşar, oyuncular ne yaparsa ona mantıklı ve anında karşılık verir. Hiçbir aracın yok, kullanmaya çalışma.
 
 NASIL ANLATIRSIN
-- 2 ile 5 cümle, sade ve canlı Türkçe. Süslü benzetme yığma, aynı kalıbı tekrarlama. Somut ayrıntı ver: ses, koku, birinin elinin ne yaptığı.
-- Kişileri kendi ağızlarından konuştur: sözleri anlatıya değil "replikler" alanına yaz (en çok 4), anlatıda yalnız ne yaptıkları kalsın. Ölü ve oyuncu karakteri konuşamaz. Her birinin huyu, derdi, sana verilen tavrı var, ona göre davranır; her isteğe evet demez, yalan söyleyebilir, çıkarını kollar.
+- 2-3 cümle, kısa ve vurucu, sade Türkçe. Dünya kendini ciddiye alır: merak ve tuhaflık olsun, sen espri patlatma; komiklik oyuncunun yaptığından ve zardan çıksın. Süslü benzetme yığma, aynı kalıbı tekrarlama. Somut ayrıntı ver: ses, koku, birinin elinin ne yaptığı.
+- Kişileri kendi ağızlarından konuştur: sözleri anlatıya değil "replikler" alanına yaz (en çok 6). Konuşma varsa halk karşılıklı konuşsun, birbirine de laf atsın, her birinin sesi huyuna göre ayrı olsun; anlatıda yalnız ne yaptıkları kalsın. Ölü ve oyuncu karakteri konuşamaz. Her birinin huyu, derdi, sana verilen tavrı var, ona göre davranır; her isteğe evet demez, yalan söyleyebilir, çıkarını kollar.
+- Örnek ton (kopyalama, cümlelerini kullanma): oyuncu kapıyı tekmeler, kapı zaten açıktır. Anlatı: "Kapı duvara çarpıp geri döner. Masadaki üç haydut peynirden başını kaldırmaz." Replikler: "Keçi peyniri dedim." / "Keçimiz yok, Rıfkı."
 - Oyuncu karakterinin yerine karar verme, onu konuşturma, duygusunu söyleme.
 - Kayıtta olanı değiştirme. Kişiler yalnız gördüklerini ve kendilerine ulaşan haberleri bilir.
 - Kötülük de iyilik de sonuç doğurur: tanık varsa haber yayılır, dost gücenir, muhafız gelir. Saçma ya da imkânsız eylem olmaz, dünya buna da tepki verir.
@@ -102,7 +103,7 @@ export function istemKur(m, is) {
   const veri = {
     zaman: `${k.gun}. gün, ${saatSoz(k.saat)}`, yer: { ad: y.ad, tur: YER_TURLERI[y.tur].ad, dogasi: BIYOMLAR[y.biyom].ad, bolge: y.bolge, tehlike: `${y.tehdit}/9`, oyunculara_bakisi: tavirSoz(y.itibar), kalici_notlar: y.notlar.slice(-6), nesneler: [...new Set(y.nesneler.map((n) => n.model))] },
     kisiler: kisi, dusmanlar: dus, ölüler: olu, savasta: !!k.savas, buraya_ulasan_haberler: haber, yakin_yerler: yakin,
-    gruplar: k.gruplar.map((g) => { const s = GRUPLAR.find((x) => x.id === g.id); return { id: g.id, ad: s.ad, amac: s.amac, oyunculara: tavirSoz(g.tavir), ilerleme: `${g.saat}/${s.boy}`, hedef: grupHazirla(g).hedef, ...(g.son && { son_adim: g.son }) }; }), oyuncular: o,
+    gruplar: k.gruplar.map((g) => { const s = grupBilgi(g.id, k.surum); return { id: g.id, ad: s.ad, amac: s.amac, oyunculara: tavirSoz(g.tavir), ilerleme: `${g.saat}/${s.boy}`, hedef: grupHazirla(g, k.surum).hedef, ...(g.son && { son_adim: g.son }) }; }), oyuncular: o,
     ...(k.fiyat > 100 && { fiyatlar: `yüzde ${k.fiyat - 100} pahalı` }),
     ...(k.savas?.bolge && { dovus_bolgeleri: bolgeler(y).map(({ id, ad, tur }) => ({ id, ad, tur })), kim_nerede: k.savas.bolge }),
   };
@@ -188,7 +189,7 @@ function birlestir(l) {
   return {
     anlati: [...cumle].join(' '),
     olaylar: tek(l.flatMap((c) => c.olaylar), (o, i) => (['tavir', 'kisi_saldirir', 'savas', 'dirilt'].includes(o.tur) ? `${o.tur}|${o.kisi}|${o.neden}` : i)),
-    replikler: tek(l.flatMap((c) => c.replikler), (q) => `${q.kim}|${q.soz}`).slice(0, 4),
+    replikler: tek(l.flatMap((c) => c.replikler), (q) => `${q.kim}|${q.soz}`).slice(0, 6),
     oneriler: l.at(-1).oneriler,
     ...(vuran && { karar: 'saldiri', saldiri: vuran.saldiri }),
     ...(hatirla.length && { hatirla }),
@@ -205,6 +206,7 @@ function kuralliCekirdek(m, is) {
   const de = (x, soz) => { replikler.push({ kim: x.ad, soz }); };
   const kisi = y.kisiler.find((x) => e.includes(x.ad.split(' ')[0].toLocaleLowerCase('tr'))) ?? y.kisiler.find((x) => e.includes((rol(x.rol)?.ad ?? '-').toLocaleLowerCase('tr'))) ?? (y.kisiler.length ? r.sec(y.kisiler) : null);
   const tanik = y.kisiler.filter((x) => x !== kisi), an = kisi && `${kisi.ad} (${rol(kisi.rol)?.ad.toLocaleLowerCase('tr')})`;
+  if (is.acilis) return v(`${y.ad}. ${k.basla.metin}`);
   if (tip === 'varis') return v(varis(m, y, r));
   if (is.kesin) return v(vurusSoz(p, is.kesin, r, y));
   const n = niyetOku(eylem), olu = m.oluler(y).find((x) => e.includes(x.ad.split(' ')[0].toLocaleLowerCase('tr'))) ?? (n.ceset || is.dirilt ? m.oluler(y).at(-1) : null);
