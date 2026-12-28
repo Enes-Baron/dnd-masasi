@@ -3,7 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { tohumlu } from '../web/ortak/tohum.mjs';
 import { NESNELER, YARATIKLAR, YER_TURLERI, BUYULER, NITELIKLER, yaratik, rol, sinif, irk, mod } from '../web/ortak/katalog.mjs';
 import { komsuKareler, adim } from '../web/ortak/altigen.mjs';
-import { yerUret, yerDoldur, yerId, uzaklik, dusmanSec, dusmanUret, kisiUret, GRUPLAR, BILINEN } from './dunya.mjs';
+import { yerUret, yerDoldur, yerId, uzaklik, dusmanSec, dusmanUret, kisiUret, GRUPLAR, BILINEN, grupAdimi, gruplarGun, gruplarHaber } from './dunya.mjs';
+import { haberAni, olumAni, ustaAni } from './hafiza.mjs';
 import { d, zarAt, ustalik, karakterKur, seviyeKontrol, esik } from './kurallar.mjs';
 import { istemKur, kuralliUsta, tavirSoz } from './usta.mjs';
 import { sor, jsonAyikla } from './yz.mjs';
@@ -127,22 +128,15 @@ export class Masa {
   }
   gunGecti() {
     const k = this.kayit, r = tohumlu(`${k.tohum}|gun|${k.gun}`);
-    for (const g of k.gruplar) { if (r.sans(.4)) this.grupAdim(g, 1, r); }
+    gruplarGun(this, r);
   }
-  grupAdim(g, n, r = tohumlu(`${this.kayit.tohum}|g|${this.kayit.sayac}`)) {
-    const s = GRUPLAR.find((q) => q.id === g.id); g.saat += n;
-    if (g.saat < s.boy) return;
-    g.saat = 0;
-    const x = s.x + r.tam(-4, 4), y = s.y + r.tam(-4, 4), q = this.yer(yerId(x, y)), is = r.sec(s.isler);
-    q.notlar.push(`${this.kayit.gun}. gün: ${s.ad} ${is}.`);
-    if (s.etki < -5 && q.id !== this.kayit.konum) { q.nesneler.push({ id: 'n' + kimlik(3), model: 'bayrak', x: 4.9, z: 1.2, don: -.4, olcek: 1.1, tohum: 7, renk: s.renk }); if (q.kisiler.length > 1) q.kisiler.pop(); q.kisiler.push(kisiUret(`${this.kayit.tohum}${this.kayit.gun}${g.id}`, 'parali', { tavir: -20 + g.tavir, dert: `${s.ad} adına burayı tutuyor` })); }
-    this.kayit.haberler.push({ id: 'h' + kimlik(3), metin: `${s.ad}, ${q.ad} yakınında ${is}.`, x, y, yer: q.id, gun: this.kayit.gun, siddet: 3, itibar: 0, grup: g.id });
-  }
+  grupAdim(g, n, r = tohumlu(`${this.kayit.tohum}|g|${this.kayit.sayac}`)) { grupAdimi(this, g, n, r); }
   haber(metin, siddet, itibar) {
     const y = this.yer(), k = this.kayit;
     k.haberler.push({ id: 'h' + kimlik(3), metin: temiz(metin, 180), x: y.x, y: y.y, yer: y.id, gun: k.gun, siddet, itibar });
     if (k.haberler.length > 200) k.haberler.shift();
     y.itibar = kis(y.itibar + itibar, -100, 100);
+    haberAni(k, y, temiz(metin, 180), siddet); gruplarHaber(this, y, itibar);
   }
 
   // ---- usta ----
@@ -187,6 +181,7 @@ export class Masa {
       k.bekleyen = zar = zarDokumu(this.oyuncu(kim), zar);
     }
     if (!zar) for (const o of (Array.isArray(c.olaylar) ? c.olaylar : []).slice(-10)) { try { this.uygula(o, is.oyuncu); } catch (e) { console.error('olay atlandı:', o, e.message); } }
+    if (!zar) ustaAni(k, this.yer(), c.hatirla);
     k.oneriler = (Array.isArray(c.oneriler) ? c.oneriler : []).slice(0, 3).map((s) => temiz(s, 70)).filter(Boolean);
     return { zar, yz };
   }
@@ -424,7 +419,7 @@ export class Masa {
     y.oluler = [...this.oluler(y), { id: h.id, ad: h.ad, insan: !!h.kisi, ...(h.kisi ? { rol: h.rol, kisi: h.kisi } : { yaratik: h.yaratik }), tohum: h.tohum ?? 1, gun: k.gun, kim: kimden?.ad ?? '', nasil: temiz(this.nasil, 120) }].slice(-20); this.tecrube(b.tehdit * 12);
     if (h.kisi) {
       if (y.kisiler.length) { for (const t of y.kisiler) { t.tavir = kis(t.tavir - 25, -100, 100); t.hafiza.push(`${kimden?.ad ?? 'Yabancılar'} gözümün önünde ${ekle(h.ad, 'i')} öldürdü`); } this.haber(`${kimden?.ad ?? 'Yabancılar'}, ${ekle(y.ad, 'de')} ${ekle(h.ad, 'i')} öldürdü.`, 3, -30); }
-      y.notlar.push(`${h.ad} burada öldü.`);
+      y.notlar.push(`${h.ad} burada öldü.`); olumAni(k, y, h.ad, kimden?.ad);
     } else if (kimden && this.hiz >= 0 && b.tehdit >= 4) this.haber(`${kimden.ad} ve yanındakiler ${ekle(y.ad, 'de')} ${h.ad.toLocaleLowerCase('tr')} devirmiş.`, 2, 12);
   }
   hamle(pid, h) {
