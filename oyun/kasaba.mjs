@@ -18,23 +18,47 @@ export const doldur = (metin, ad) => metin.replace(/\{(kisi|oteki|yer)(?::(de|de
 const tazeler = (r, liste, son) => { const a = kar(r, liste); return [...a.filter((p) => !son.has(p.id)), ...a.filter((p) => son.has(p.id))]; };
 
 // bag.tur: "kim"in bana göre sıfatı. İki kişi arasında tek bağ olur.
-function bagla(a, b, tur) {
+const ASK = ['evli', 'sevdiği', 'seveni'];
+const bagVar = (k, turler) => k.bag.some((g) => turler.includes(g.tur));
+const ebeveyni = (k) => k.bag.filter((g) => g.tur === 'anne-babası').map((g) => g.kim).sort().join();
+// parçanın koşulu: `yok` / `otekiYok` olmaması gereken, `sart` olması gereken bağlar
+const kosulUyar = (p, a, b) => !(p.yok && bagVar(a, p.yok)) && !(p.sart && !bagVar(a, p.sart)) && !(b && p.otekiYok && bagVar(b, p.otekiYok));
+// seçilen parçanın yasağı sonradan kurulacak bağlar için de geçerli
+const yasakla = (k, turler) => { for (const t of turler ?? []) k.yasak.add(t); };
+function parcaBagla(p, a, b) { yasakla(a, p.yok); if (b) yasakla(b, p.otekiYok); }
+
+function olur(a, b, tur) {
+  if (a.yasak?.has(tur) || b.yasak?.has(BAG_TURLERI[tur])) return false;
+  if ((cocukMu(a) || cocukMu(b)) && [...ASK, 'düşman', 'alacaklı', 'borçlu', 'ortak'].includes(tur)) return false;
+  if (ASK.includes(tur) && (yasli(a) !== yasli(b) || bagVar(a, ASK) || bagVar(b, ASK) || [a.rol, b.rol].includes('kesis'))) return false;
+  if (tur === 'çocuğu' && (!cocukMu(b) || cocukMu(a))) return false;
+  if (tur === 'anne-babası' && (!cocukMu(a) || cocukMu(b))) return false;
+  return true;
+}
+const ekleBag = (a, b, tur) => { a.bag.push({ kim: b.id, tur }); b.bag.push({ kim: a.id, tur: BAG_TURLERI[tur] }); };
+
+// kardeşlik geçişli: iki kardeş öbeği bütünüyle birleşir; anne baba aynı olmalı
+function bagla(hepsi, a, b, tur, dene = false) {
   if (a === b) return false;
   const var_ = a.bag.find((g) => g.kim === b.id);
   if (var_) return var_.tur === tur;
-  if ((cocukMu(a) || cocukMu(b)) && ['evli', 'sevdiği', 'seveni', 'düşman', 'alacaklı', 'borçlu', 'ortak'].includes(tur)) return false;
-  if (['evli', 'sevdiği', 'seveni'].includes(tur) && yasli(a) !== yasli(b)) return false;
-  if (tur === 'çocuğu' && (!cocukMu(b) || cocukMu(a))) return false;
-  if (tur === 'anne-babası' && (!cocukMu(a) || cocukMu(b))) return false;
-  if (['evli', 'sevdiği', 'seveni'].includes(tur) && [a, b].some((k) => k.bag.some((g) => ['evli', 'sevdiği', 'seveni'].includes(g.tur)))) return false;
-  if (['evli', 'sevdiği', 'seveni'].includes(tur) && [a.rol, b.rol].some((x) => x === 'kesis')) return false;
-  a.bag.push({ kim: b.id, tur }); b.bag.push({ kim: a.id, tur: BAG_TURLERI[tur] });
+  if (tur !== 'kardeş') {
+    if (!olur(a, b, tur)) return false;
+    if (!dene) ekleBag(a, b, tur);
+    return true;
+  }
+  const obek = (k) => [k, ...hepsi.filter((x) => k.bag.some((g) => g.kim === x.id && g.tur === 'kardeş'))];
+  const eksik = [];
+  for (const x of obek(a)) for (const y of obek(b)) {
+    if (x === y) continue;
+    const g = x.bag.find((h) => h.kim === y.id);
+    if (g) { if (g.tur === 'kardeş') continue; return false; }
+    if (!olur(x, y, tur) || cocukMu(x) !== cocukMu(y) || yasli(x) !== yasli(y) || ebeveyni(x) !== ebeveyni(y)) return false;
+    eksik.push([x, y]);
+  }
+  if (!dene) for (const [x, y] of eksik) ekleBag(x, y, tur);
   return true;
 }
-const baglanabilir = (a, b, tur) => {
-  const x = { ...a, bag: [...a.bag] }, y = { ...b, bag: [...b.bag] };
-  return a !== b && bagla(x, y, tur);
-};
 
 // ---------------------------------------------------------------- rutin
 function rutinKur(r, sablon) {
@@ -77,6 +101,28 @@ function meydaniAyarla(r, kisiler) {
   }
 }
 
+// göz önünde mi: meydan; handa salon da sayılır
+export function gozOnunde(kisi, saat, yerTuru) {
+  const { nerede } = rutinde(kisi, saat);
+  return nerede === 'meydan' || (yerTuru === 'han' && nerede === 'salon');
+}
+
+// akşam kalabalığı: köyde 1-2, kasaba ve şehirde 2-4 kişi meydanda; handa gece boyu salonda 2-3 kişi
+const AKSAM = { koy: [1, 2], kasaba: [2, 4], sehir: [2, 4], han: [2, 3] };
+function aksamAyarla(r, kisiler, tur) {
+  if (!AKSAM[tur]) return;
+  const han = tur === 'han';
+  const buyuk = kar(r, kisiler.filter((k) => !cocukMu(k)));
+  if (!han) buyuk.sort((a, b) => (rutinde(b, 20).nerede === 'meydan') - (rutinde(a, 20).nerede === 'meydan'));
+  const secili = new Set(buyuk.slice(0, r.tam(...AKSAM[tur])));
+  for (const k of kisiler) {
+    for (const [bas, son] of han ? [[0, 5], [20, 24]] : [[20, 23]]) {
+      if (secili.has(k)) k.rutin = araya(k.rutin, bas, son, han ? 'salon' : 'meydan', han ? 'salonda oyalanıyor' : 'akşam meydanda laflıyor');
+      else for (let s = bas; s < son; s++) if (['meydan', 'salon'].includes(rutinde(k, s).nerede)) k.rutin = araya(k.rutin, s, s + 1, 'ev', s < 5 ? 'uyuyor' : 'evine çekilmiş');
+    }
+  }
+}
+
 // ---------------------------------------------------------------- kişi
 function kisiYap(durum, rolId, ek = {}) {
   const { r, adlar, tohum, yer } = durum, sira = durum.kisiler.length;
@@ -94,6 +140,8 @@ function kisiYap(durum, rolId, ek = {}) {
   Object.assign(k, { ad, istek: '', sir: null, bag: [], yalanci: +Math.max(0, yalanci).toFixed(2), rutin: [], bilir: [] });
   // dükkâncı rolü katalogda yoksa beden komşu rolden, iş adı `is` alanında
   if (gorunen !== rolId) k.is = rolId;
+  // yalnız kurulum sırasında gerekli; kayda ve karşılaştırmaya girmez
+  Object.defineProperty(k, 'yasak', { value: new Set() });
   durum.kisiler.push(k);
   return k;
 }
@@ -101,7 +149,7 @@ const isi = (k) => k.is ?? k.rol;
 
 // koşula uyan ikinci kişi: önce hiç derdi olmayan
 function otekiBul(durum, a, roller, tur, dolu) {
-  const aday = kar(durum.r, durum.kisiler).filter((b) => b !== a && uyar(roller, isi(b)) && (roller?.includes('cocuk') || !cocukMu(b)) && (!tur || baglanabilir(a, b, tur)));
+  const aday = kar(durum.r, durum.kisiler).filter((b) => b !== a && uyar(roller, isi(b)) && (roller?.includes('cocuk') || !cocukMu(b)) && (!tur || bagla(durum.kisiler, a, b, tur, true)));
   return aday.find((b) => !dolu?.has(b)) ?? aday[0] ?? null;
 }
 
@@ -113,25 +161,30 @@ function dertSec(durum, sayi) {
     if (n >= sayi) break;
     let cift = null;
     for (const a of kar(r, kisiler)) {
-      if (dolu.has(a) || !(p.rol ? p.rol.includes(isi(a)) : !cocukMu(a))) continue;
+      if (dolu.has(a) || !(p.rol ? p.rol.includes(isi(a)) : !cocukMu(a)) || !kosulUyar(p, a)) continue;
       const b = otekiBul(durum, a, p.oteki, p.bag);
-      if (b && !dolu.has(b) && (!p.cocuklu || b.bag.some((g) => g.tur === 'çocuğu'))) { cift = [a, b]; break; }
+      if (b && !dolu.has(b) && kosulUyar(p, a, b) && (!p.cocuklu || b.bag.some((g) => g.tur === 'çocuğu'))) { cift = [a, b]; break; }
     }
     if (cift) { dertKur(durum, p, ...cift); dolu.add(cift[0]); dolu.add(cift[1]); n++; }
   }
 }
 
 function dertKur(durum, p, a, b) {
-  if (p.bag) bagla(a, b, p.bag);
+  if (p.bag) bagla(durum.kisiler, a, b, p.bag);
+  parcaBagla(p, a, b);
   // kayıp çocuğun ailesi: kayıp olan kasabada değil, anne ile babası burada
   if (p.id === 'd02') {
     const es = otekiBul(durum, a, null, 'evli');
-    if (es && es !== b) { bagla(a, es, 'evli'); durum.aile.set(p.id, es); }
+    if (es && es !== b) { bagla(durum.kisiler, a, es, 'evli'); durum.aile.set(p.id, es); }
   }
   const ad = { kisi: ilkAd(a), oteki: ilkAd(b), yer: durum.yer.ad };
   const d = { id: p.id, metin: doldur(p.metin, ad), kim: [a.id, b.id], asama: 0, asamalar: p.asamalar.map((m) => doldur(m, ad)), sonGun: null, bitti: false };
   const es = durum.aile.get(p.id);
   if (es) d.kim.push(es.id);
+  if (p.sonuc) {
+    const kim = { kisi: a.id, oteki: b.id };
+    d.sonuclar = p.asamalar.map((_, i) => (p.sonuc[i] ? Object.fromEntries(Object.entries(p.sonuc[i]).map(([tur, x]) => [tur, kim[x]])) : null));
+  }
   durum.dertler.push(d);
   durum.kullanilan.push(p.id);
   if (p.sir) {
@@ -160,7 +213,7 @@ function sirEkle(durum, id, p, sahip, oteki, ad) {
 
 // ---------------------------------------------------------------- söylenti
 const YER_SOZU = /^(Hanı|Kalesi|Kasabası|Şehri|Limanı|Madeni|Kampı|Tapınağı|Kulesi|Harabesi|Mağarası|Mezarlığı|Taşları|Köyü|Deresi|Dağı|Gölü|Köprüsü|Beyliği|Diyarı)/;
-const ROL_SOZU = { demirci: 'demirci', hancı: 'hanci', muhafız: 'muhafiz', tüccar: 'tuccar', rahip: 'rahip', çoban: 'coban', balıkçı: 'balikci', kaptan: 'kaptan', madenci: 'madenci', avcı: 'avci', büyücü: 'buyucu', cadı: 'cadi', şifacı: 'sifaci', mezarcı: 'mezarci', tahsildar: 'tahsildar', ozan: 'ozan', kâtip: 'katip', çiftçi: 'ciftci', aşçı: 'asci', komutan: 'komutan', kadı: 'kadi', dilenci: 'dilenci', hırsız: 'hirsiz', simyacı: 'simyaci', oduncu: 'oduncu', haritacı: 'haritaci' };
+const ROL_SOZU = { demirci: 'demirci', hancı: 'hanci', muhafız: 'muhafiz', tüccar: 'tuccar', rahip: 'rahip', çoban: 'coban', balıkçı: 'balikci', kaptan: 'kaptan', madenci: 'madenci', avcı: 'avci', büyücü: 'buyucu', cadı: 'cadi', şifacı: 'sifaci', mezarcı: 'mezarci', tahsildar: 'tahsildar', ozan: 'ozan', kâtip: 'katip', çiftçi: 'ciftci', aşçı: 'asci', komutan: 'komutan', kadı: 'kadi', dilenci: 'dilenci', hırsız: 'hirsiz', simyacı: 'simyaci', oduncu: 'oduncu', haritacı: 'haritaci', kasap: 'kasap', muhtar: 'muhtar', terzi: 'terzi', nalbant: 'nalbant', marangoz: 'marangoz', kuyumcu: 'kuyumcu', mumcu: 'mumcu', saraç: 'sarac' };
 const rolBul = (soz) => ROL_SOZU[soz?.toLocaleLowerCase('tr').replace(/['’].*$/, '')];
 
 // serbest Türkçe metinden kişi adları (ve yanında anılan iş)
@@ -174,7 +227,7 @@ export function adlariBul(metin, yerAdi = '') {
     const basta = i === 0 || /[.!?]/.test(sozler[i - 1]);
     const rol = rolBul(sozler[i - 1]) ?? (/^(usta|ağa|hanım|bey)$/i.test(sozler[i + 1] ?? '') ? null : undefined);
     if (!ADLAR.includes(kok) && (basta || rol === undefined)) return;
-    if (!bulunan.has(kok)) bulunan.set(kok, rol ?? null);
+    if (!bulunan.get(kok)) bulunan.set(kok, rol ?? null);
   });
   return [...bulunan].map(([ad, rol]) => ({ ad, rol }));
 }
@@ -182,6 +235,12 @@ export function adlariBul(metin, yerAdi = '') {
 const metinRolleri = (metin) => {
   const acik = (String(metin).match(/\p{L}+/gu) ?? []).map(rolBul).filter(Boolean);
   return [...new Set([...acik, ...KONU_ROLLERI.filter(([re]) => re.test(metin)).map(([, rol]) => rol)])];
+};
+
+// işin aslında adı verilmeden anılan işler ("muhtar biliyor"): o işte biri olmalı
+const adsizRoller = (soylenti, yerAdi = '') => {
+  const adli = new Set([soylenti.metin, soylenti.gercek ?? ''].flatMap((m) => adlariBul(m, yerAdi)).map((x) => x.rol));
+  return [...new Set((String(soylenti.gercek ?? '').match(/\p{L}+/gu) ?? []).map(rolBul).filter((x) => x && !adli.has(x)))];
 };
 
 // ilgili, tanık ve işin arkasındaki kişiye söylentiyi yazar; başkalarına kulaktan dolma hâli gider
@@ -200,7 +259,7 @@ function soylentiYaz(r, kisiler, soylenti, secilen) {
 // [ilgili, tanık, arkasındaki]: sözde adı geçen ilgilidir; yalnız işin aslında geçen arkasındadır
 function diz(sozde, asilda, yeni) {
   const s = [...sozde], yer3 = [s.shift() ?? null, null, asilda[0] ?? s.shift() ?? null];
-  yer3[1] = s.shift() ?? null;
+  yer3[1] = asilda[1] ?? s.shift() ?? null;
   for (let i = 0; i < 3; i++) yer3[i] ??= yeni(yer3, i);
   return yer3;
 }
@@ -217,6 +276,11 @@ export function soylentiBagla(yerKaydi, soylenti, r = tohumlu(`${soylenti.id}|ba
   const asilda = adGecen(soylenti.gercek).filter((k) => !sozde.includes(k));
   const yetiskin = kar(r, hepsi.filter((k) => !cocukMu(k) && !sozde.includes(k) && !asilda.includes(k)));
   const roller = metinRolleri(`${soylenti.metin} ${soylenti.gercek ?? ''}`);
+  for (const rol of adsizRoller(soylenti)) {
+    if ([...sozde, ...asilda].some((k) => isi(k) === rol)) continue;
+    const i = yetiskin.findIndex((k) => isi(k) === rol);
+    if (i >= 0) asilda.push(...yetiskin.splice(i, 1));
+  }
   const secilen = diz(sozde, asilda, () => {
     const i = yetiskin.findIndex((k) => roller.includes(isi(k)));
     return yetiskin.splice(Math.max(i, 0), 1)[0] ?? null;
@@ -229,10 +293,18 @@ function soylentiYerlestir(durum, soylenti) {
   const { r, yer } = durum;
   const roller = metinRolleri(`${soylenti.metin} ${soylenti.gercek ?? ''}`);
   const havuz = (YERLER[yer.tur] ?? YERLER.yaban).rol.filter((x) => x !== 'cocuk');
-  const bosRol = () => roller.find((x) => !durum.kisiler.some((k) => isi(k) === x)) ?? r.sec(havuz);
-  const kur = ({ ad, rol }) => durum.kisiler.find((x) => ilkAd(x) === ad) ?? kisiYap(durum, rol ?? bosRol(), { ad });
-  const sozde = adlariBul(soylenti.metin, yer.ad).slice(0, 3).map(kur);
-  const asilda = adlariBul(soylenti.gercek ?? '', yer.ad).slice(0, 3).map(kur).filter((k) => !sozde.includes(k));
+  const adsiz = adsizRoller(soylenti, yer.ad);
+  const bosRol = () => roller.find((x) => !adsiz.includes(x) && !durum.kisiler.some((k) => isi(k) === x)) ?? r.sec(havuz);
+  const sozAd = adlariBul(soylenti.metin, yer.ad).slice(0, 3), asilAd = adlariBul(soylenti.gercek ?? '', yer.ad).slice(0, 3);
+  const isAdi = (ad) => [...sozAd, ...asilAd].find((x) => x.ad === ad && x.rol)?.rol;
+  const kur = ({ ad }) => durum.kisiler.find((x) => ilkAd(x) === ad) ?? kisiYap(durum, isAdi(ad) ?? bosRol(), { ad });
+  const sozde = sozAd.map(kur);
+  const asilda = asilAd.map(kur).filter((k) => !sozde.includes(k));
+  for (const rol of adsiz) {
+    if ([...sozde, ...asilda].some((k) => isi(k) === rol)) continue;
+    const k = durum.kisiler.find((x) => isi(x) === rol) ?? (durum.kisiler.length < durum.nufus ? kisiYap(durum, rol) : null);
+    if (k) asilda.push(k);
+  }
   return diz(sozde, asilda, (secili, i) => {
     const hazir = durum.kisiler.find((x) => !secili.includes(x) && !cocukMu(x) && roller.includes(isi(x)));
     // ıssız yerde yalnız ilgili için kişi açılır
@@ -292,12 +364,22 @@ export function kasabaKur(tohum, yer, { soylentiler = [], son = [] } = {}) {
   // 5) aile: çocukların anne babası, birkaç hane
   const buyukler = () => kar(r, kisiler.filter((k) => !cocukMu(k) && !['kole', 'kesis'].includes(k.rol)));
   const genc = () => buyukler().filter((k) => !['nine', 'dede'].includes(k.rol));
+  // eşli ebeveynin çocukları ikisinindir; aynı anne babanın çocukları kardeştir; arada bir öksüz çıkar
+  const haneler = [];
   for (const c of kisiler.filter(cocukMu)) {
+    if (r.sans(.15)) continue;
     const anne = genc()[0] ?? buyukler()[0];
     if (!anne) continue;
-    bagla(c, anne, 'anne-babası');
-    const es = genc().find((k) => k !== anne && baglanabilir(anne, k, 'evli'));
-    if (es && r.sans(.7)) { bagla(anne, es, 'evli'); bagla(c, es, 'anne-babası'); }
+    let hane = haneler.find((h) => h.buyuk.includes(anne));
+    if (!hane) {
+      hane = { buyuk: [anne], cocuk: [] };
+      const es = genc().find((k) => k !== anne && !haneler.some((h) => h.buyuk.includes(k)) && bagla(kisiler, anne, k, 'evli', true));
+      if (es && r.sans(.7)) { bagla(kisiler, anne, es, 'evli'); hane.buyuk.push(es); }
+      haneler.push(hane);
+    }
+    for (const b of hane.buyuk) bagla(kisiler, c, b, 'anne-babası');
+    for (const k of hane.cocuk) bagla(kisiler, c, k, 'kardeş');
+    hane.cocuk.push(c);
   }
 
   // 6) dertler, sırlar, istekler
@@ -307,11 +389,12 @@ export function kasabaKur(tohum, yer, { soylentiler = [], son = [] } = {}) {
   for (const p of tazeler(r, SIRLAR.filter((x) => yerUyar(x, yer)), durum.son)) {
     if (kisiler.filter((k) => k.sir).length >= sirSayisi) break;
     for (const a of kar(r, kisiler)) {
-      if (a.sir || !!p.cocuk !== cocukMu(a) || !uyar(p.rol, isi(a))) continue;
+      if (a.sir || !!p.cocuk !== cocukMu(a) || !uyar(p.rol, isi(a)) || !kosulUyar(p, a)) continue;
       const ikili = p.metin.includes('{oteki');
       const b = ikili ? otekiBul(durum, a, p.oteki, p.bag) : null;
       if (ikili && !b) continue;
-      if (b && p.bag) bagla(a, b, p.bag);
+      if (b && p.bag) bagla(kisiler, a, b, p.bag);
+      parcaBagla(p, a, b);
       sirEkle(durum, p.id, p, a, b, { kisi: ilkAd(a), oteki: b && ilkAd(b), yer: yer.ad });
       durum.kullanilan.push(p.id);
       break;
@@ -322,12 +405,13 @@ export function kasabaKur(tohum, yer, { soylentiler = [], son = [] } = {}) {
   const havuz = tazeler(r, ISTEKLER.filter((x) => yerUyar(x, yer)), durum.son);
   const alinan = new Set();
   for (const a of kar(r, kisiler)) {
-    const uygun = havuz.filter((p) => !alinan.has(p.id) && !!p.cocuk === cocukMu(a) && uyar(p.rol, isi(a)) && (!p.metin.includes('{oteki') || otekiBul(durum, a, p.oteki, p.bag)));
+    const uygun = havuz.filter((p) => !alinan.has(p.id) && !!p.cocuk === cocukMu(a) && uyar(p.rol, isi(a)) && kosulUyar(p, a) && (!p.metin.includes('{oteki') || otekiBul(durum, a, p.oteki, p.bag)));
     const taze = uygun.filter((p) => !durum.son.has(p.id)), liste = taze.length ? taze : uygun;
     const p = (r.sans(.6) && liste.find((x) => x.rol)) || liste[0];
     if (!p) continue;
     let b = null;
-    if (p.metin.includes('{oteki')) { b = otekiBul(durum, a, p.oteki, p.bag); if (p.bag) bagla(a, b, p.bag); }
+    if (p.metin.includes('{oteki')) { b = otekiBul(durum, a, p.oteki, p.bag); if (p.bag) bagla(kisiler, a, b, p.bag); }
+    parcaBagla(p, a, b);
     a.istek = doldur(p.metin, { kisi: ilkAd(a), oteki: b && ilkAd(b), yer: yer.ad }).replace(/^\p{Lu}/u, (c) => (p.metin.startsWith('{') ? c : c.toLocaleLowerCase('tr')));
     alinan.add(p.id);
     durum.kullanilan.push(p.id);
@@ -336,7 +420,7 @@ export function kasabaKur(tohum, yer, { soylentiler = [], son = [] } = {}) {
   // 7) birkaç gündelik bağ
   for (let i = Math.floor(kisiler.length / 4); i > 0; i--) {
     const [a, b] = kar(r, kisiler.filter((k) => !cocukMu(k)));
-    if (a && b) bagla(a, b, r.sec(['dost', 'komşu', 'akraba', 'kardeş', 'düşman']));
+    if (a && b) bagla(kisiler, a, b, r.sec(['dost', 'komşu', 'akraba', 'kardeş', 'düşman']));
   }
 
   // 8) söylentiler yazılır, eski `dert` alanı derde ya da isteğe uydurulur
@@ -347,6 +431,7 @@ export function kasabaKur(tohum, yer, { soylentiler = [], son = [] } = {}) {
     k.rutin = rutinKur(r, k.rol === 'muhafiz' && r.sans(.3) ? 'gecenobeti' : ROL_RUTIN[isi(k)] ?? 'tarla');
   }
   meydaniAyarla(r, kisiler);
+  aksamAyarla(r, kisiler, yer.tur);
 
   return { kisiler, dukkanlar: durum.dukkanlar, sirlar: durum.sirlar, dertler: durum.dertler, kullanilan: durum.kullanilan };
 }

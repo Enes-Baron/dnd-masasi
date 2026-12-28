@@ -169,7 +169,8 @@ export function grupAdimi(m, g, n, r) {
   if (h.sonuc === 'el' && !burada) {
     q.sahip = g.id;
     if (!q.nesneler.some((o) => o.renk === s.renk)) q.nesneler.push({ id: 'n-' + g.id, model: 'bayrak', x: 4.9, z: 1.2, don: -.4, olcek: 1.1, tohum: 7, renk: s.renk });
-    if (q.kisiler.length > 1) q.kisiler.pop();
+    // sürüm 3: yerinden edilen kasabalı kaybolmaz, göz dışına çekilir
+    if (q.kisiler.length > 1) { const cikan = q.kisiler.pop(); if (k.surum >= 3) (q.uzakta ??= []).push(cikan); }
     q.kisiler.push(kisiUret(`${k.tohum}${k.gun}${g.id}`, 'parali', { tavir: Math.max(-60, Math.min(60, -20 + g.tavir)), dert: `${s.ad} adına burayı tutuyor` }));
   } else if (h.sonuc === 'yol' && !burada) {
     q.kesik = g.id; if (!q.dusmanlar.length) q.dusmanlar = dusmanSec(r, q, m.seviye());

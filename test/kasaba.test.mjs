@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { kasabaKur, rutinde, dertAdimi, soylentiBagla, adlariBul } from '../oyun/kasaba.mjs';
+import { kasabaKur, rutinde, dertAdimi, soylentiBagla, adlariBul, gozOnunde } from '../oyun/kasaba.mjs';
 import { BAG_TURLERI } from '../oyun/parcalar.mjs';
 
 const YER_AD = { koy: 'Kefilköy', kasaba: 'Tuzlu Kuyu Kasabası', sehir: 'Kızıl Söğüt Şehri' };
@@ -108,4 +108,54 @@ test('40 kasabada tekrar makul, son verilince azalıyor', () => {
   assert.ok(sonsuz < .5, `son'suz ${sonsuz}`);
   assert.ok(sonlu < .08 && sonlu < sonsuz / 3, `son'lu ${sonlu} / ${sonsuz}`);
   console.log(`tekrar: son'suz ${sonsuz.toFixed(2)}, son'lu ${sonlu.toFixed(2)}`);
+});
+
+// 300 kurulum: söylentili ve söylentisiz
+const COK = ['koy', 'kasaba', 'sehir', 'han'].flatMap((tur) => Array.from({ length: 75 }, (_, i) => [tur, kasabaKur('a' + i, yer(tur, i))]));
+
+test('aile çelişkisi yok', () => {
+  let oksuzDert = 0, kardes = 0;
+  for (const [, k] of COK) {
+    const m = new Map(k.kisiler.map((x) => [x.id, x]));
+    const bag = (a, tur) => a.bag.filter((g) => g.tur === tur).map((g) => g.kim).sort();
+    for (const a of k.kisiler) {
+      for (const id of bag(a, 'kardeş')) {
+        const b = m.get(id);
+        kardes++;
+        assert.deepEqual(bag(a, 'anne-babası'), bag(b, 'anne-babası'), 'kardeşlerin ebeveyni');
+        for (const c of bag(b, 'kardeş')) if (c !== a.id) assert.ok(bag(a, 'kardeş').includes(c), 'geçişsiz kardeş');
+      }
+    }
+    for (const d of k.dertler.filter((x) => x.id === 'd31')) { oksuzDert++; assert.deepEqual(bag(m.get(d.kim[0]), 'anne-babası'), []); }
+    for (const d of k.dertler.filter((x) => x.id === 'd15')) assert.deepEqual(bag(m.get(d.kim[0]), 'evli'), []);
+  }
+  assert.ok(oksuzDert && kardes, `${oksuzDert} ${kardes}`);
+});
+
+test('söylentide adıyla ya da yalnız işiyle anılan var', () => {
+  const s = { id: 'sk', metin: 'Kasap Nuri geceleri et saklıyormuş.', gercek: 'Muhtar yerini biliyor.' };
+  for (const tur of ['koy', 'kasaba', 'sehir']) for (let i = 0; i < 20; i++) {
+    const k = kasabaKur('m' + i, yer(tur, i), { soylentiler: [s] });
+    const nuri = k.kisiler.find((x) => x.ad.startsWith('Nuri')), muhtar = k.kisiler.find((x) => x.is === 'muhtar');
+    assert.equal(nuri.is, 'kasap');
+    assert.equal(muhtar?.bilir.find((b) => b.soylenti === 'sk').rolu, 'arkasinda');
+  }
+});
+
+test('akşam ve gece göz önü sayıları', () => {
+  const SINIR = { koy: [1, 2], kasaba: [2, 4], sehir: [2, 4], han: [2, 3] };
+  for (const [tur, k] of COK) {
+    const say = (h) => k.kisiler.filter((x) => gozOnunde(x, h, tur)).length;
+    for (const h of tur === 'han' ? [20, 21, 22, 23, 0, 2, 4] : [20, 21, 22]) assert.ok(say(h) >= SINIR[tur][0] && say(h) <= SINIR[tur][1], `${tur} ${h}: ${say(h)}`);
+    if (tur === 'koy' || tur === 'kasaba') assert.ok(say(0) <= 1 && say(3) <= 1);
+  }
+});
+
+test('dert sonuçları aşamalarla aynı uzunlukta ve o derdin kişilerine bakıyor', () => {
+  let n = 0;
+  for (const [, k] of COK) for (const d of k.dertler.filter((x) => x.sonuclar)) {
+    assert.equal(d.sonuclar.length, d.asamalar.length);
+    for (const s of d.sonuclar.filter(Boolean)) { n++; assert.ok((s.olen || s.giden) && Object.values(s).every((id) => d.kim.includes(id) && k.kisiler.some((x) => x.id === id))); }
+  }
+  assert.ok(n);
 });

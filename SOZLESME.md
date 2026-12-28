@@ -30,4 +30,17 @@ Yeni masalar `surum: 3` ile açılır. Sürüm 1 ve 2 kayıtların dünyası, ad
 
 **Söylenti.** `kayit.soylentiler:[{id, metin, gercek, hedef:<yer id>, tema, anlatan, gun, durum:'duyuldu'|'yerlesti'|'bitti', kim:[kişi id]}]`. Usta uydurur: `{"tur":"soylenti","metin":"duyulan söz","gercek":"işin aslı","hedef":"<yer id>","anlatan":"<kişi id>"}`. `hedef` yalnız ustaya verilen yakın yerlerden biri olabilir. Arkasında hep gerçek bir olay vardır; anlatan çarpıtabilir. Hedef kurulmamışsa kurulurken önce söylenti yerleşir, kurulmuşsa var olan kişilere bağlanır. Varınca ustaya `gercek` ve ilgili kişiler verilir. Hedef haritada görünür olur.
 
-**Ekrana giden.** `gercek`, `sir`, `sirlar`, `dertler`, `yalanci`, `istek`, `bilir`, `rutin`, `uzakta` ekrana **hiç gitmez** (tarayıcıdan bakılıp öğrenilmesin). Giden: `d.soylentiler:[{id, metin, hedefAd, hedef, gun, durum}]`, `d.yer.dukkanlar:[{id, ad, sahipAd, acik, mal}]`, `d.yer.nufus`, `d.hava`.
+**Ustanın öteki olayları (yalnız sürüm 3; kod denetler).**
+- `soylenti`: `hedef` bilinen ya da en çok 3 altıgen uzakta; `metin` ve `gercek` boş olamaz; aynı metin ikinci kez girmez; en çok 12 açık söylenti, oyunda günde en çok 3.
+- `{"tur":"soylenti_bitti","id":...}` `{"tur":"sir_acildi","id":...}` `{"tur":"dert_bitti","id":...}`: söylenti `bitti` olur; bulunulan yerin sırrı `acik:true`, derdi `bitti:true`. Olmayan kimlik yok sayılır.
+- `{"tur":"satin_al","kim":"<oyuncu id>","dukkan":"<dükkân id>","mal":"mal adı"}`: fiyat listeden gelir, usta fiyat veremez. Olmazsa hiçbir şey değişmez, sebebi günlüğe yazılır. Tek turda aynı kişi aynı malı bir kez alır.
+
+**Dert ilerlemesi.** Gün geçince bulunulan yerin ve son 7 günde görülmüş yerlerin dertleri ilerler. `dert.sonuclar` `asamalar` ile aynı sıradadır: her öğe `null` ya da `{olen|giden:<kişi id>, ile?:<kişi id>}` (`ile` gidenle birlikte gider). Ölen `oluler`'e girer, giden halktan çıkar, dükkânı kapanır. Oyuncunun yanındaki biri kendiliğinden ölmez ya da gitmez, aşama ertesi güne kalır. `yer.olanlar:[{gun, metin}]` (son 5) ustaya verilir, ekrana gitmez.
+
+**Yanında kalma.** `kisi.kal` (mutlak saat, `gun*24+saat`): hedef alınan, repliği olan ve yer kurulurken göz önünde olan kişi bir oyun saati ayrılmaz. Ekrana gitmez.
+
+**Rutin ve parçalar.** Handa `rutin.nerede:'salon'` da göz önünde sayılır. `kayit.sonParca`: son 3 kurulumda kullanılan parça kimlikleri.
+
+**Ölüm.** Oyuncu bir kasabalıyı öldürürse kardeş, evli, anne, baba, çocuk bağlılarının tavrı 50 düşer, düşmanınınki 10 artar (ikisi de ayrıca tanık cezası almaz). Sahibi ölen dükkân kapalı kalır.
+
+**Ekrana giden.** `gercek`, `sir`, `sirlar`, `dertler`, `yalanci`, `istek`, `bilir`, `rutin`, `uzakta` ekrana **hiç gitmez** (tarayıcıdan bakılıp öğrenilmesin). Giden: `d.soylentiler:[{id, metin, hedefAd, hedef, gun, durum}]`, `d.yer.dukkanlar:[{id, ad, sahipAd, acik, mal}]`, `d.yer.nufus`, `d.hava`, `d.yer.kisiler[].is` (meslek kimliği: `demirci`, `terzi`...; yalnız sürüm 3).
