@@ -3,6 +3,7 @@
 <script type="module">
 import { sahneKur } from '../sahne.js';
 const q = new URLSearchParams(location.search), d = (await (await fetch('demo.json')).json())[q.get('yer') ?? 'han'], S = await sahneKur(document.getElementById('k'), { tiklandi: console.log });
+window.S = S;
 if (q.has('sirt')) S.don(+q.get('sirt'), +(q.get('egim') ?? 0));
 let bas = null, on = performance.now(), n = 0, sure = 0, z = +(q.get('an') ?? 3), hazir = false; S.kare(0, .016); S.durum(d, { bitti() { hazir = true; } });
 const olay = q.get('olay') && JSON.parse(q.get('olay')); let oldu = false;
