@@ -230,7 +230,7 @@ export async function sahneKur(kap, { tiklandi = () => {}, uzerinde = () => {} }
     kamera.position.set(Math.sin(yaw) * Math.cos(eg) * ro, Math.sin(eg) * ro, Math.cos(yaw) * Math.cos(eg) * ro + .35); kamera.lookAt(0, .35, .12 - yakin * .1);
   }
   let kalite = 1;
-  function boyut() { const w = kap.clientWidth, h = kap.clientHeight, o = Math.min(devicePixelRatio, goruntu === 'dusuk' ? 1 : 1.5) * kalite; cizer.setPixelRatio(o); cizer.setSize(w, h, false); post.boyut(w * o, h * o); kamera.aspect = w / h; kamera.updateProjectionMatrix(); }
+  function boyut() { const w = kap.clientWidth, h = kap.clientHeight, o = Math.min(devicePixelRatio, goruntu === 'dusuk' ? 1 : 1.5) * kalite; cizer.setPixelRatio(o); cizer.setSize(w, h, false); post.boyut(w * o, h * o); kamera.aspect = w / h; kamera.setViewOffset(w, h, 0, h * (innerWidth > 900 ? .06 : -.1), w, h); /* geniş ekranda alttaki panelden, telefonda üstteki düğmelerden kaçar */ kamera.updateProjectionMatrix(); }
   new ResizeObserver(boyut).observe(kap); boyut();
 
   // ---- fare ----
@@ -329,7 +329,7 @@ export async function sahneKur(kap, { tiklandi = () => {}, uzerinde = () => {} }
         if (son !== d && son.yer.id !== d.yer.id) return;
         const yeni = d.yer.id !== yerId; if (yeni) { yukle(0, d.yer); yerId = d.yer.id; await yeniYer(d, (q) => yukle(q, d.yer)); }
         else { const v = new Set(d.yer.nesneler.map((n) => n.id)); for (const id of [...nesneler.keys()]) if (!v.has(id)) nesneSil(id); for (const n of d.yer.nesneler) if (!nesneler.has(n.id)) nesneKoy(n, T); }
-        kisiler(d, yeni ? Infinity : T); isik(d.saat); siradaki = d.savas ? d.savas.sira[d.savas.i]?.id ?? null : null; dizilim(d);
+        kisiler(d, yeni ? Infinity : T); isik(d.saat); siradaki = d.tur?.islenen ?? null; dizilim(d);
         if (yeni) {
           await cizer.compileAsync(sahne, kamera); for (const f of figurler.values()) f.eski = null;
           let i = 0; for (const o of nesneler.values()) o.t0 = T + .1 + (o.n.z + 6) * .045 + (i++ % 5) * .03; i = 0; for (const f of figurler.values()) f.t0 = T + .7 + i++ * .13; bitti(d.yer);

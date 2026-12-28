@@ -45,10 +45,10 @@ test('sunucu', async (t) => {
     gon(a, { t: 'basla' }); await ol(() => b.son.d.gunluk.some((g) => g.tur === 'usta') && !b.son.d.mesgul);
     const ayaz = a.son.benim[0], dora = b.son.benim[0];
     gon(b, { t: 'eylem', pid: ayaz, metin: 'kendimi bıçaklarım' }); await ol(() => b.gelen.some((o) => o.t === 'hata' && /senin değil/.test(o.metin)));
-    gon(b, { t: 'eylem', pid: dora, metin: 'Etrafı ararım' }); await ol(() => a.son.d.bekleyen?.kim === dora && !a.son.d.mesgul);
-    gon(b, { t: 'zar', pid: dora }); await ol(() => a.gelen.some((o) => o.t === 'olay' && o.tur === 'zar') && !a.son.d.bekleyen && !a.son.d.mesgul);
+    gon(a, { t: 'pas', pid: ayaz }); gon(b, { t: 'eylem', pid: dora, metin: 'Etrafı ararım' }); await ol(() => a.son.d.tur.hamle[dora]?.durum === 'zar' && !a.son.d.mesgul);
+    gon(b, { t: 'zar', pid: dora }); await ol(() => a.gelen.some((o) => o.t === 'olay' && o.tur === 'zar') && !a.son.d.tur.hamle[dora] && !a.son.d.mesgul);
     assert.ok(!JSON.stringify(b.gelen).includes(masa.ev) && !JSON.stringify(b.gelen).includes(S(1)), 'anahtar sızmaz');
-    b.close(); await ol(() => a.son.yok.includes(dora)); gon(a, { t: 'eylem', pid: dora, metin: 'Biraz dinlenirim' }); await ol(() => a.son.d.gunluk.some((g) => g.kim === 'Dora' && /dinlen/.test(g.metin)));
+    b.close(); await ol(() => a.son.yok.includes(dora)); gon(a, { t: 'pas', pid: ayaz }); gon(a, { t: 'eylem', pid: dora, metin: 'Biraz dinlenirim' }); await ol(() => a.son.d.tur.hamle[dora]?.durum === 'zar'); gon(a, { t: 'zar', pid: dora }); await ol(() => a.son.d.gunluk.some((g) => g.kim === 'Dora' && /dinlen/.test(g.metin)));
     a.close();
   });
   await t.test('yabancı sayfa bağlanamaz', async () => { await assert.rejects(gir(masa.kod, S(3), '', { origin: 'http://kotu.example' })); });

@@ -31,7 +31,7 @@ function kaydet(k) {
 const kisiler = (kod) => baglilar.get(kod) ?? new Set();
 function kur(kayit) {
   const m = new Masa(kayit, { kaydet, hiz: HIZ, yay: (o) => yay(kayit.kod, o), uzakVar: () => [...kisiler(kayit.kod)].some((s) => !s.yerel) });
-  masalar.set(kayit.kod, m); if (m.sirada()?.tip === 'd') setTimeout(() => m.dusmanSirasi(), 1500);
+  masalar.set(kayit.kod, m);
   return m;
 }
 async function masaBul(kod) {
@@ -122,7 +122,9 @@ async function isle(s, o) {
     if (s.masa) return; const m = await masaBul(o.kod); if (!m) { at(s, { t: 'yokmasa' }); return; }
     if (typeof o.sahip !== 'string' || !/^[a-f0-9]{32}$/.test(o.sahip)) return { hata: 'Tarayıcı kimliği bozuk, sayfayı yenile.' };
     s.masa = m; s.sahip = o.sahip; s.ev = s.yerel && esit(o.ev, m.kayit.ev);
-    if (!baglilar.has(o.kod)) baglilar.set(o.kod, new Set()); kisiler(o.kod).add(s); m.duyur(); return;
+    if (!baglilar.has(o.kod)) baglilar.set(o.kod, new Set()); kisiler(o.kod).add(s);
+    for (const q of m.kayit.oyuncular) if (q.sahip === s.sahip) m.dondu(q.id);       // dönen oyuncu yeniden beklenir; duyur durumu herkese yeniler
+    m.duyur(); return;
   }
   const m = s.masa; if (!m) return;
   const p = m.oyuncu(o.pid), yok = p && ![...kisiler(m.kayit.kod)].some((q) => q.sahip === p.sahip);
@@ -139,7 +141,17 @@ async function isle(s, o) {
   if (o.t === 'zar') return m.zar(o.pid);
   if (o.t === 'git') return m.git(o.pid, String(o.yer));
   if (o.t === 'yuru') return m.yuru(o.pid, String(o.bolge));
-  if (o.t === 'sozsil') return m.sozSil(o.pid);
+  if (o.t === 'yaz') {
+    if ([o.soz, o.eylem, o.hedef, o.tip, o.buyu].some((v) => v !== undefined && typeof v !== 'string') || ![undefined, 'soz', 'eylem'].includes(o.once)) return { hata: 'Bozuk ileti.' };
+    return m.turaYaz(o.pid, { soz: o.soz, eylem: o.eylem, once: o.once, hedef: o.hedef, tip: o.tip, buyu: o.buyu });
+  }
+  if (o.t === 'pas') return m.pas(o.pid);
+  if (o.t === 'vazgec') return m.vazgec(o.pid);
+  if (o.t === 'onsuz') {
+    if (typeof o.kim !== 'string') return { hata: 'Bozuk ileti.' };
+    const q = m.oyuncu(o.kim), bagli = !!q && [...kisiler(m.kayit.kod)].some((x) => x.sahip === q.sahip);   // istemciye sorulmaz
+    return m.onsuz(o.pid, o.kim, bagli);
+  }
   if (o.t === 'isaret') return m.isaretle(o.pid, String(o.yer), o.metin);
   if (o.t === 'dinlen') return m.dinlen(o.pid);
   if (o.t === 'hamle') return m.hamle(o.pid, { tip: String(o.tip), hedef: String(o.hedef), buyu: Object.hasOwn(o, 'buyu') ? String(o.buyu) : '' });

@@ -37,9 +37,10 @@ test('sakin eylemlerde ara sıra olay olur, üst üste gelmez', () => {
 });
 test('beş sonuç ve toplu söz kurallı ustada çalışır', () => {
   for (const sonuc of ['kusursuz', 'basari', 'bedelli', 'basarisiz', 'felaket']) {
-    const { m, p } = kur(), c = kuralliUsta(m, { oyuncu: p, eylem: 'kapıyı omuzluyorum', sonuc, zar: { dogal: 10, basari: true }, digerleri: [{ ad: 'Ece', metin: 'ışık tutuyorum' }] });
-    assert.ok(c.anlati.includes('Ece')); for (const o of c.olaylar) m.uygula(o, p);
-    const s = istemKur(m, { metin: 'x', sonuc, oyuncu: p, zar: {}, digerleri: [{ kim: 'p2', ad: 'Ece', metin: 'ışık' }] });
-    assert.ok(s.includes('SONUÇ SINIFI: ' + sonuc) && s.includes('Ece (p2): <<<ışık>>>'));
+    const { m, p } = kur(), e = m.oyuncu(m.karakterEkle(form('Ece'), 's').id), zar = { yuz: 20, neden: 'x', dogal: 10, basari: true };
+    const hamleler = [{ oyuncu: p, eylem: 'kapıyı omuzluyorum', sonuc, zar }, { oyuncu: e, eylem: 'ışık tutuyorum', sonuc: 'basari', zar }];
+    const c = kuralliUsta(m, { oyuncu: p, eylem: 'kapıyı omuzluyorum ışık tutuyorum', hamleler }); assert.ok(c.anlati.includes('Ece'), c.anlati); for (const o of c.olaylar) m.uygula(o, p);
+    const s = istemKur(m, { metin: hamleler.map((h) => m.hamleMetni(h)).join('\n'), oyuncu: p, hamleler });
+    assert.ok(s.includes('SONUÇ SINIFI: ' + sonuc) && s.includes(`Ece (${e.id}) yaptı: <<<ışık tutuyorum>>>`));
   }
 });

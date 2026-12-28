@@ -37,8 +37,9 @@ export function zarDokumu(p, b, yer = null) {
   const sn = sinif(p.sinif), ekler = [{ ad: NITELIKLER.find((n) => n[0] === b.beceri)[1], deger: mod(p.nitelik[b.beceri]) }, sn.ana === b.beceri ? { ad: 'Ustalık', deger: ustalik(p.seviye) } : { ad: 'Tecrübe', deger: 1 }];
   const e = b.vurus ? null : etiketTutar(p.etiketler, b.eylem); if (e) ekler.push({ ad: e, deger: 2 });
   if (yer?.ek) ekler.push({ ad: yer.ad, deger: yer.ek });
+  for (const q of p.durum ?? []) if (q.ek && (q.yer !== 'vurus' || (b.vurus && !b.vurus.buyu))) ekler.push({ ad: q.ad[0].toLocaleUpperCase('tr') + q.ad.slice(1), deger: q.ek });
   const ek = ekler.reduce((a, q) => a + q.deger, 0); let n = 0;
-  for (let z = 1; z <= 20; z++) if (tuttuMu(sonucOku(z, z + ek, b.zorluk, !b.vurus))) n++;
+  for (let z = 1; z <= 20; z++) if (tuttuMu(sonucOku(z, z + ek, b.zorluk, !b.vurus && !b.bedelsiz))) n++;
   return { ...b, ekler, ek, sans: n * 5 };
 }
 // Az farkla kaçan zar "oldu ama bedeli var" sayılır; vuruşta öyle bir ara yok

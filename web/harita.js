@@ -145,7 +145,7 @@ export function haritaAc(d, { git, benimVar, isaretle }) {
     for (const [id, e] of etiket) e.style.visibility = gor.has(id) ? 'visible' : 'hidden'; don.style.visibility = M.uzakta() ? 'visible' : 'hidden';
   }
   function bilgiCiz() {
-    const uz = sec && altigenUzak(sec, d.yer), engel = !benimVar ? 'Bu masada karakterin yok.' : d.savas ? 'Dövüş bitmeden yola çıkılmaz.' : d.bekleyen ? 'Önce bekleyen zar atılsın.' : d.mesgul ? 'Usta anlatıyor, birazdan çıkarsınız.' : '';
+    const uz = sec && altigenUzak(sec, d.yer), engel = !benimVar ? 'Bu masada karakterin yok.' : d.savas ? 'Dövüş bitmeden yola çıkılmaz.' : Object.values(d.tur?.hamle ?? {}).some((h) => h.durum !== 'pas') ? 'Önce yazılan hamleler işlensin.' : d.mesgul ? 'Usta anlatıyor, birazdan çıkarsınız.' : '';
     const yazi = document.activeElement, odakta = bilgi.contains(yazi) && yazi.tagName === 'INPUT', imlec = odakta ? yazi.selectionStart : 0;
     koy(bilgi, sec ? [el('h3', {}, sec.ad), el('p', {}, `${YER_TURLERI[sec.tur]?.ad ?? 'Yer'}, ${kucuk(BIYOMLAR[sec.biyom]?.ad ?? 'bilinmeyen diyar')}. ${sec.bolge}.`), el('p', {}, `${TEHLIKE[Math.min(5, sec.tehdit)]}. ${sec.gidildi ? 'Buraya gittiniz.' : 'Henüz gitmediniz.'}`), uz ? [el('p', {}, `Yol ${uz * 4} saat.`), el('button.ana', { disabled: !!engel, onclick: () => { git(sec.id); $('#kutu').close(); } }, 'Yola çık'), engel && el('small', {}, engel)] : el('p', {}, 'Şu an buradasınız.'), notKutusu()] : [el('p', {}, 'Gitmek istediğin yere tıkla. Sürükle, tekerlekle yakınlaş.'), el('small', {}, 'Bulutların altını kimse bilmiyor. Yaklaştıkça ya da birinden duydukça açılır.')]);
     const g = odakta && bilgi.querySelector('input'); if (g) { g.focus(); g.setSelectionRange(imlec, imlec); }

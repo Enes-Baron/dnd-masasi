@@ -8,8 +8,8 @@ import { sesKur } from './ses.js';
 
 const bul = (l, id) => l.find((q) => q.id === id), kucuk = (s) => s.toLocaleLowerCase('tr');
 const SAAT = (s) => (s < 5 ? 'gece yarısı' : s < 8 ? 'şafak' : s < 12 ? 'sabah' : s < 17 ? 'öğleden sonra' : s < 20 ? 'gün batımı' : 'gece');
-let sonYazi = '', d = null, benim = [], yok = [], ev = false, ws = null, kod = null, secili = null, hedef = null, kartId = null, form = null, sonN = -1, dostSec = null, tekrar = 0, baglanti = true, kurulan = null;
-const perde = $('#perde'), oynanan = () => [...benim, ...(ev ? yok.filter((id) => !benim.includes(id)) : [])], yolla = (o) => { if (ws?.readyState === 1) { ws.send(JSON.stringify(o)); if (['eylem', 'hamle', 'zar', 'git', 'dinlen', 'yuru', 'sozsil'].includes(o.t)) $('#eylem').classList.add('bekle'); } else uyar('Masayla bağlantı koptu, yeniden bağlanıyor.'); };
+let d = null, benim = [], yok = [], ev = false, ws = null, kod = null, secili = null, hedef = null, kartId = null, form = null, sonN = -1, dostSec = null, tekrar = 0, baglanti = true, kurulan = null;
+const perde = $('#perde'), oynanan = () => [...benim, ...(ev ? yok.filter((id) => !benim.includes(id)) : [])], yolla = (o) => { if (ws?.readyState === 1) { ws.send(JSON.stringify(o)); if (['yaz', 'hamle', 'zar', 'pas', 'vazgec', 'onsuz', 'git', 'dinlen', 'yuru'].includes(o.t)) $('#eylem').classList.add('bekle'); } else uyar('Masayla bağlantı koptu, yeniden bağlanıyor.'); };
 
 const S = await sahneKur($('#sahne'), { tiklandi: figureTikla });
 // ---- ayarlar: bu tarayıcıda hatırlanır ----
@@ -50,10 +50,15 @@ function etiketGuncelle() {
 }
 const bolgeAdi = (id) => { const b = d.savas?.bolge?.[id]; return (b && d.yer.bolgeler?.find((q) => q.id === b)?.ad) || ''; };
 const SONUC = { kusursuz: 'Kusursuz', basari: 'Başardın', bedelli: 'Başardın ama bedeli var', basarisiz: 'Olmadı', felaket: 'Felaket' };
+const SANS = { felaket: 'Ufak bir aksilik', kusursuz: 'Hoş bir tesadüf' };
 const sayiAt = (id, metin, renk) => { const e = el('.sayi', { stil: { color: renk, opacity: 0 } }, metin); $('#etiketler').append(e); sayilar.push({ id, e, t0: performance.now() + sayilar.filter((q) => q.id === id).length * 260 }); };
 function olay(o) {
   S.olay(o); ses.olay(o);
-  if (o.tur === 'zar') { const z = $('#zarsonuc'); z.style.opacity = 0; z.className = (o.basari ? 'oldu' : 'olmadi') + (SONUC[o.sonuc] ? ' ' + o.sonuc : ''); const hesap = o.ekler ? [`Zar ${o.zarlar[0]}`, ...o.ekler.map((e) => `${e.ad} ${isaretli(e.deger)}`)].join(', ') : `${o.zarlar[0]} ${isaretli(o.ek)}`; koy(z, el('b', {}, SONUC[o.sonuc] ?? (o.zarlar[0] === 20 ? 'Kusursuz!' : o.zarlar[0] === 1 ? 'Felaket' : o.basari ? 'Oldu' : 'Olmadı')), el('div', {}, `${hesap} = ${o.toplam}`), el('div', {}, `Gereken ${o.hedef}`)); zarBilgi = performance.now(); }
+  if (o.tur === 'zar') {
+    const z = $('#zarsonuc'), sans = o.yuz === 10, n = o.zarlar[0]; z.style.opacity = 0; z.className = (o.basari ? 'oldu' : 'olmadi') + (SONUC[o.sonuc] ? ' ' + o.sonuc : '');
+    const hesap = o.ekler?.length ? [`Zar ${n}`, ...o.ekler.map((e) => `${e.ad} ${isaretli(e.deger)}`)].join(', ') : `${n} ${isaretli(o.ek ?? 0)}`;
+    koy(z, el('b', {}, sans ? SANS[o.sonuc] ?? 'Sorunsuz' : SONUC[o.sonuc] ?? (o.basari ? 'Oldu' : 'Olmadı')), el('div', {}, sans ? `Şans zarı: ${n}` : `${hesap} = ${o.toplam}`), !sans && el('div', {}, `Gereken ${o.hedef}`)); zarBilgi = performance.now();
+  }
   if (o.tur === 'hasar') sayiAt(o.kime, '−' + o.miktar, '#ff9d85'); if (o.tur === 'sifa') sayiAt(o.kime, '+' + o.miktar, '#b5e39a'); if (o.tur === 'vurus' && !o.tuttu) sayiAt(o.kime, 'Iska', '#e6d8c0'); if (o.tur === 'seviye') sayiAt(o.kim, 'Seviye atladı', '#ffd98a');
 }
 
@@ -64,15 +69,17 @@ function baglan() {
   ws.onopen = () => { if (tekrar) uyar('Masaya geri bağlandın.', true); tekrar = 0; ws.send(JSON.stringify({ t: 'gir', kod, sahip, ev: sakla('ev-' + kod) ?? '' })); };
   ws.onmessage = (m) => {
     const o = JSON.parse(m.data); if (o.t === 'durum' || o.t === 'hata') $('#eylem').classList.remove('bekle');
-    if (o.t === 'durum') { ({ d, benim, yok, ev } = o); if (d.mesgul) sonYazi = ''; durumGeldi(); haritaYenile(d); } else if (o.t === 'olay') olay(o); else if (o.t === 'hata') { uyar(o.metin); if (sonYazi) { taslak = sonYazi; sonYazi = ''; } if (d && basladi()) { cizilen = ''; eylemCiz(); } } else if (o.t === 'oturdu') { secili = o.id; form?.kapat(); form = null; bekleme(); } else if (o.t === 'yokmasa') { baglanti = false; ws.close(); uyar('Böyle bir masa yok. Bağlantı eksik kopyalanmış olabilir.'); acilis(); }
+    if (o.t === 'durum') { ({ d, benim, yok, ev } = o); durumGeldi(); haritaYenile(d); } else if (o.t === 'olay') olay(o); else if (o.t === 'hata') { uyar(o.metin); giden = null; if (d && basladi()) { cizilen = ''; eylemCiz(); } } else if (o.t === 'oturdu') { secili = o.id; form?.kapat(); form = null; bekleme(); } else if (o.t === 'yokmasa') { baglanti = false; ws.close(); uyar('Böyle bir masa yok. Bağlantı eksik kopyalanmış olabilir.'); acilis(); }
   };
   ws.onclose = () => { if (!baglanti) return; tekrar++; if (tekrar === 1) uyar('Masayla bağlantı koptu, yeniden bağlanıyor.'); setTimeout(baglan, Math.min(8000, 700 * tekrar)); };
 }
 const basladi = () => d.gunluk.some((q) => q.tur === 'usta');
-let ilkDurum = true;
+let ilkDurum = true, oncekiBek = [];
 function durumGeldi() {
-  const l = oynanan(), sira = d.savas?.sira[d.savas.i]; if (!l.includes(secili)) secili = l[0] ?? null;
-  if (d.bekleyen && l.includes(d.bekleyen.kim)) secili = d.bekleyen.kim; else if (sira && l.includes(sira.id)) secili = sira.id;
+  const l = oynanan(), bek = d.tur?.beklenen ?? []; if (!l.includes(secili)) secili = l[0] ?? null;
+  // Sıradaki işi biten karakterden, bu bilgisayarda hâlâ bekleyene geç
+  if (!d.mesgul) { if (oncekiBek.includes(secili) && !bek.includes(secili)) secili = l.find((id) => bek.includes(id) && bul(d.oyuncular, id)?.can > 0) ?? secili; oncekiBek = bek; }
+  kabulBak();
   if (!d.yer.dusmanlar.some((q) => q.id === hedef)) hedef = d.yer.dusmanlar[0]?.id ?? null; if (!d.savas) dostSec = null;
   ses.durum(d);
   S.durum(d, { yukle: (o, y) => { const k = $('#yukleme'); k.classList.add('acik'); koy(k, el('h2', {}, y.ad), el('p', {}, `${y.turAd}, ${y.bolge}`), el('i', {}, el('b', { stil: { width: o * 100 + '%' } }))); }, bitti: () => setTimeout(() => $('#yukleme').classList.remove('acik'), 120) });
@@ -117,37 +124,114 @@ async function ustaAc() {
 
 // ---- oyun ekranı ----
 function ustCiz() {
-  koy($('#ust'), el('h1', {}, d.yer.ad), el('p', {}, `${d.yer.turAd}, ${d.yer.bolge}`), el('p', {}, `${d.gun}. gün, ${SAAT(d.saat)}`)); const l = oynanan(), sakin = !d.savas && !d.bekleyen && !d.mesgul;
+  koy($('#ust'), el('h1', {}, d.yer.ad), el('p', {}, `${d.yer.turAd}, ${d.yer.bolge}`), el('p', {}, `${d.gun}. gün, ${SAAT(d.saat)}`)); const l = oynanan(), sakin = !d.savas && !d.mesgul && !Object.values(d.tur?.hamle ?? {}).some((h) => h.durum !== 'pas');
   koy($('#dugmeler'), el('button', { onclick: () => haritaAc(d, { benimVar: !!secili, git: (yer) => yolla({ t: 'git', pid: secili, yer }), isaretle: secili ? (yer, metin) => yolla({ t: 'isaret', pid: secili, yer, metin }) : null }) }, 'Harita'), l.length > 0 && el('button', { disabled: !sakin, onclick: () => yolla({ t: 'dinlen', pid: secili }) }, 'Uyu'), d.oyuncular.length < 6 && el('button', { onclick: formAc }, 'Karakter ekle'), ev && el('button', { onclick: davetAc }, 'Davet'), ev && el('button', { onclick: ustaAc }, 'Usta'), el('button', { onclick: ayarAc }, 'Ayarlar'));
-  koy($('#sira'), d.savas ? d.savas.sira.map((q, i) => { const k = q.tip === 'o' ? bul(d.oyuncular, q.id) : bul(d.yer.dusmanlar, q.id); return k && el('li', { className: q.tip + (i === d.savas.i ? ' simdi' : '') }, k.ad); }) : []);
 }
 // Okuyan yukarı çıkmadıysa kayıt hep son satırda durur; ekran dönse de, boyu değişse de
 let dipte = true; { const k = $('#satirlar'); k.addEventListener('scroll', () => { dipte = k.scrollHeight - k.scrollTop - k.clientHeight < 90; }); new ResizeObserver(() => { if (dipte) k.scrollTop = k.scrollHeight; }).observe(k); }
 let gunlukGeldi = false;
+function gunlukSatiri(q) {
+  const renk = RENKLER[d.oyuncular.findIndex((p) => p.ad === q.kim)] ?? '', ad = (son) => el('b', { stil: { color: renk } }, (q.kim ?? '') + son);
+  if (q.tur === 'replik') return el('.replik', {}, el('b', {}, `${q.kim ?? ''}:`), ` “${q.metin}”`);
+  if (q.tur === 'oyuncu' && q.bicim === 'soz') return el('.oyuncu.soyler', {}, ad(':'), ` “${q.metin}”`);
+  if (q.tur === 'oyuncu' && q.bicim === 'eylem') return el('.oyuncu.yapar', {}, ad(''), ` ${q.metin}`);
+  return q.tur === 'oyuncu' || (q.tur === 'zar' && q.kim) ? el('.' + q.tur, {}, ad(''), q.metin) : el('.' + q.tur, {}, q.metin);
+}
 function gunlukCiz() {
   const k = $('#satirlar'), yeni = d.gunluk.filter((q) => q.n > sonN); if (gunlukGeldi) for (const q of yeni) if (q.tur === 'usta') ses.soz(q.metin); gunlukGeldi = true; if (!yeni.length) return; const ilk = sonN < 0; let gun = k.dataset.gun;
-  for (const q of yeni) { if (String(q.gun) !== gun) { gun = String(q.gun); k.append(el('.gun', {}, `${gun}. gün`)); } const i = d.oyuncular.findIndex((p) => p.ad === q.kim); k.append(q.tur === 'oyuncu' || (q.tur === 'zar' && q.kim) ? el('.' + q.tur, {}, el('b', { stil: { color: RENKLER[i] ?? '' } }, q.kim ?? ''), q.metin) : el('.' + q.tur, {}, q.metin)); }
+  for (const q of yeni) { if (String(q.gun) !== gun) { gun = String(q.gun); k.append(el('.gun', {}, `${gun}. gün`)); } k.append(gunlukSatiri(q)); }
   k.dataset.gun = gun; sonN = yeni.at(-1).n; while (k.childElementCount > 260) k.firstChild.remove(); if (dipte || ilk) k.scrollTop = k.scrollHeight;
 }
-let taslak = '', cizilen = '';
+// ---- tur: sıra çubuğu, hamle, söz ve eylem kutuları ----
+const DURUM = { yaziyor: 'yazıyor', zar: 'zar bekliyor', hazir: 'hazır', pas: 'pas', onsuz: 'onsuz', yerde: 'yerde', dusman: 'düşman' };
+const taslaklar = new Map(), taslakAl = (id) => taslaklar.get(id) ?? taslaklar.set(id, { soz: '', eylem: '', once: 'soz' }).get(id);
+let cizilen = '', giden = null, formKim = null;
+// Kutular bir kez kurulur, yeniden çizim yazılanı ve odağı bozmaz
+const alan = (ad, baslik, soru, boy) => { const g = el('input', { maxLength: boy, placeholder: soru, ariaLabel: soru, enterKeyHint: 'send', oninput: (e) => { taslakAl(formKim)[ad] = e.target.value; } }); return [el('label.alan.' + ad, {}, el('span', {}, baslik), g), g]; };
+const [sozAlan, sozGiris] = alan('soz', 'Söz', 'Ne söylüyorsun?', 300), [eylemAlan, eylemGiris] = alan('eylem', 'Eylem', 'Ne yapıyorsun?', 400);
+const gonderDugme = el('button.ana.gonder', { type: 'submit' }, 'Yaz');
+const yazForm = el('form', { id: 'yaz', autocomplete: 'off', hidden: true, onsubmit: (e) => {
+  e.preventDefault(); if (d.mesgul || !formKim) return; const t = taslakAl(formKim), soz = t.soz.trim(), eylem = t.eylem.trim(); if (!soz && !eylem) return;
+  gonder({ t: 'yaz', soz, eylem, once: t.once, hedef: (d.savas ? hedef : kartId) ?? '' }, ['soz', 'eylem']);
+} }, sozAlan, el('button.degis', { type: 'button', ariaLabel: 'Söz ile eylemin sırasını değiştir', title: 'Hangisi önce olsun', onclick: () => { const t = taslakAl(formKim); t.once = t.once === 'soz' ? 'eylem' : 'soz'; yazForm.classList.toggle('once-eylem', t.once === 'eylem'); } }, '⇄'), eylemAlan, gonderDugme);
+const ustk = el('.ustk'); $('#eylem').append(ustk, yazForm);
+// Bilgi kartı panelin üstünde bitsin
+new ResizeObserver(() => $('#orta').style.setProperty('--panel-boyu', $('#eylem').offsetHeight + 'px')).observe($('#eylem'));
+// Yazılanlar ancak sunucu hamleyi kabul edince silinir
+function gonder(o, alanlar) { giden = { pid: formKim, n: d.gunluk.at(-1)?.n ?? -1, alanlar: alanlar.map((a) => [a, taslakAl(formKim)[a]]) }; yolla({ ...o, pid: formKim }); }
+function kabulBak() {
+  if (!giden) return; const p = bul(d.oyuncular, giden.pid), h = d.tur?.hamle[giden.pid];
+  if (!(h && h.durum !== 'pas') && !d.gunluk.some((q) => q.n > giden.n && q.tur === 'oyuncu' && q.kim === p?.ad)) return;
+  const t = taslakAl(giden.pid); for (const [a, v] of giden.alanlar) if (t[a] === v) t[a] = '';
+  if (formKim === giden.pid) { sozGiris.value = t.soz; eylemGiris.value = t.eylem; } giden = null;
+}
+
+const oyuncuAdi = (id) => bul(d.oyuncular, id)?.ad ?? bul(d.yer.dusmanlar, id)?.ad ?? 'Biri';
+function siraCiz(l) {
+  const cubugu = $('#sira'), kay = cubugu.scrollLeft;
+  koy(cubugu, (d.tur?.sira ?? []).map((q) => {
+    const i = d.oyuncular.findIndex((p) => p.id === q.id), kopuk = yok.includes(q.id) && ['yaziyor', 'zar'].includes(q.durum), ic = [el('b', { stil: { color: q.tip === 'o' ? RENKLER[i % 6] : '' } }, q.ad), el('small', {}, kopuk ? 'bağlı değil' : DURUM[q.durum] ?? q.durum)];
+    return el('li', { className: [q.tip, q.durum, q.id === d.tur.islenen && 'simdi', l.length > 1 && q.id === secili && 'secili'].filter(Boolean).join(' ') },
+      l.length > 1 && l.includes(q.id) ? el('button', { ariaPressed: String(q.id === secili), title: `${q.ad} için yaz`, onclick: () => { secili = q.id; dostSec = null; ustCiz(); eylemCiz(); } }, ic) : ic);
+  }));
+  cubugu.scrollLeft = kay; const s = cubugu.querySelector('.simdi') ?? cubugu.querySelector('.secili'); if (s && (s.offsetLeft < cubugu.scrollLeft || s.offsetLeft + s.offsetWidth > cubugu.scrollLeft + cubugu.clientWidth)) cubugu.scrollLeft = s.offsetLeft - 8;
+}
+function zarKutusu(p, z, kim) {
+  const sans = z.yuz === 10, nt = NITELIKLER.find((q) => q[0] === z.beceri)?.[1];
+  return el('.zarkutu', {}, el('p', {}, kim, sans ? 'Şans zarı' : `${z.neden}${nt ? ` (${nt})` : ''}`), sans && el('small', {}, '1 aksilik, 10 hoş tesadüf.'),
+    z.ekler?.length > 0 && el('ul', { ariaLabel: 'Zara eklenenler' }, z.ekler.map((e) => el('li', {}, e.ad, el('b', {}, isaretli(e.deger))))),
+    !sans && el('p', {}, `Gereken ${z.zorluk}`, typeof z.sans === 'number' && `, tutma ihtimali %${Math.round(z.sans)}`), z.sebep?.length > 0 && el('small', {}, 'Zorluk: ' + [z.sebep].flat().join(', ')),
+    el('.satir', {}, el('button.ana.zarat', { onclick: (e) => { e.target.disabled = true; yolla({ t: 'zar', pid: p.id }); } }, 'Zarı at'), el('button', { onclick: () => yolla({ t: 'vazgec', pid: p.id }) }, 'Vazgeç')));
+}
+// Yazılan hamle: ne dediğin, kimin beklendiği
+function hazirKutusu(p, h) {
+  const bekleyen = d.tur.beklenen.filter((id) => id !== p.id).map(oyuncuAdi), sozler = [h.soz && `“${h.soz}”`, h.eylem]; if (h.once === 'eylem') sozler.reverse();
+  return el('.zarkutu.hazirkutu', {}, el('p', {}, el('b', {}, `${p.ad} hazır. `), bekleyen.length ? `Beklenen: ${bekleyen.join(', ')}` : 'Herkes hazır.'),
+    (h.soz || h.eylem) && el('small', {}, sozler.filter(Boolean).join(' · ')), !h.zar?.dogal && el('button', { onclick: () => yolla({ t: 'vazgec', pid: p.id }) }, 'Vazgeç'));
+}
+function dovusDugmeleri(p) {
+  const sn = bul(SINIFLAR, p.sinif), hm = (tip, ek = {}) => () => {
+    dostSec = null; cizilen = ''; const t = taslakAl(p.id), soz = t.soz.trim(), o = { tip, hedef: hedef ?? '', ...ek };
+    if (soz) gonder({ t: 'yaz', soz, eylem: '', once: t.once, ...o }, ['soz']); else yolla({ t: 'hamle', pid: p.id, ...o });
+  };
+  if (dostSec) return [el('.dizi', {}, el('.bilgi', {}, `${BUYULER[dostSec].ad} kime?`), d.oyuncular.map((q) => el('button', { onclick: hm('buyu', { buyu: dostSec, hedef: q.id }) }, q.ad, el('small', {}, `${q.can} / ${q.azami} can`))), el('button.yalin', { onclick: () => { dostSec = null; eylemCiz(); } }, 'Vazgeç'))];
+  return [el('button', { onclick: hm('saldir') }, sn.silah[0], el('small', {}, `${sn.silah[1]} hasar`)), sn.buyu.map((b) => { const q = BUYULER[b]; return el('button', { disabled: p.mana < q.bedel, onclick: q.tur === 'sifa' && d.oyuncular.length > 1 ? () => { dostSec = b; eylemCiz(); } : hm('buyu', { buyu: b }) }, q.ad, el('small', {}, q.bedel ? `${q.zar}, ${q.bedel} büyü gücü` : q.zar)); }), p.esya.includes('Şifa iksiri') && el('button', { onclick: hm('iksir') }, 'İksir iç', el('small', {}, `${p.esya.filter((q) => q === 'Şifa iksiri').length} tane`)), el('button', { onclick: hm('savun') }, 'Savun', el('small', {}, 'zor vurulursun')), el('button', { onclick: hm('kac') }, 'Kaç', el('small', {}, 'hep birlikte'))];
+}
+function bolgeDugmeleri(p) {
+  const bolgem = d.savas.bolge?.[p.id], burasi = d.yer.bolgeler?.find((q) => q.id === bolgem); if (!burasi) return null;
+  return el('.dizi.bolgeler', { role: 'group', ariaLabel: 'Bölgen' }, d.yer.bolgeler.map((b) => { const ben = b.id === bolgem; return el('button', { className: ben ? 'secili' : '', ariaPressed: String(ben), disabled: !ben && (!!d.savas.yurudu?.[p.id] || !burasi.komsu.includes(b.id)), onclick: () => { if (!ben) yolla({ t: 'yuru', pid: p.id, bolge: b.id }); } }, b.ad, el('small', {}, [ben && 'buradasın', { siper: 'uzaktan zor vurulur', yuksek: 'uzaktan iyi vurur' }[b.tur] ?? 'açık alan'].filter(Boolean).join(', '))); }));
+}
 function eylemCiz() {
-  const k = $('#eylem'), l = oynanan(), p = bul(d.oyuncular, secili), sira = d.savas?.sira[d.savas.i], imza = JSON.stringify([l, secili, d.mesgul, d.bekleyen, d.oneriler, sira, hedef, dostSec, p?.mana, p?.esya, d.savas?.tur, d.oyuncular.map((q) => q.ad), d.yer.dusmanlar.length, d.savas?.bolge, d.savas?.yurudu, d.sozler, d.yer.bolgeler]); if (imza === cizilen) return; cizilen = imza; const yaziyor = !!document.activeElement?.closest('#eylem form'), odak = yaziyor || document.activeElement === document.body;
-  if (!p) return koy(k, el('.bilgi', {}, 'Masayı izliyorsun.')); const ad = (id) => bul(d.oyuncular, id)?.ad ?? bul(d.yer.dusmanlar, id)?.ad ?? 'Biri';
-  if (d.bekleyen) { const b = d.bekleyen, bn = l.includes(b.kim), nt = NITELIKLER.find((q) => q[0] === b.beceri)[1]; if (d.mesgul) return koy(k, el('.bilgi', {}, 'Zar yuvarlanıyor.')); const dugme = bn ? el('button.ana.zarat', { onclick: (e) => { e.target.disabled = true; yolla({ t: 'zar', pid: b.kim }); } }, 'Zarı at') : el('.bilgi', {}, `${ad(b.kim)} zar atacak.`), kim = bn && benim.length < 2 ? '' : `${ad(b.kim)}: `; if (!b.ekler) return koy(k, el('.bilgi', {}, kim, `${b.neden} (${nt}, en az ${b.zorluk})`), dugme); return koy(k, el('.zarkutu', {}, el('p', {}, kim, `${b.neden} (${nt})`), el('ul', { ariaLabel: 'Zara eklenenler' }, b.ekler.map((e) => el('li', {}, e.ad, el('b', {}, isaretli(e.deger))))), el('p', {}, `Gereken ${b.zorluk}`, typeof b.sans === 'number' && `, tutma ihtimali %${Math.round(b.sans)}`), dugme)); }
-  if (d.savas && !l.includes(sira?.id)) return koy(k, el('.bilgi', {}, sira ? `Sıra: ${ad(sira.id)}` : 'Dövüş sürüyor.'));
-  const siraya = d.mesgul && !d.savas && Array.isArray(d.sozler);
-  if (d.mesgul && !siraya) return koy(k, el('.bilgi' + (d.savas ? '' : '.dusun'), {}, d.savas ? `Sıra: ${ad(sira.id)}` : 'Usta düşünüyor')); const ust = [];
-  if (siraya) ust.push(el('.bilgi.dusun', {}, 'Usta konuşuyor, yazdığın sıraya girer'), d.sozler.length > 0 && el('ul.sozler', { ariaLabel: 'Sırada bekleyen sözler' }, d.sozler.map((s) => el('li', {}, el('span', {}, el('b', {}, ad(s.kim)), ` sırada: ${s.metin}`), l.includes(s.kim) && el('button.yalin', { onclick: () => yolla({ t: 'sozsil', pid: s.kim }) }, 'Geri al')))));
-  else if (d.savas) {
-    const bolgem = d.savas.bolge?.[p.id], burasi = d.yer.bolgeler?.find((q) => q.id === bolgem);
-    if (burasi) ust.push(el('.dizi.bolgeler', { role: 'group', ariaLabel: 'Bölgen' }, d.yer.bolgeler.map((b) => { const ben = b.id === bolgem; return el('button', { className: ben ? 'secili' : '', ariaPressed: String(ben), disabled: !ben && (!!d.savas.yurudu || !burasi.komsu.includes(b.id)), onclick: () => { if (!ben) yolla({ t: 'yuru', pid: p.id, bolge: b.id }); } }, b.ad, el('small', {}, [ben && 'buradasın', { siper: 'uzaktan zor vurulur', yuksek: 'uzaktan iyi vurur' }[b.tur] ?? 'açık alan'].filter(Boolean).join(', '))); })));
-    const sn = bul(SINIFLAR, p.sinif), hm = (tip, ek = {}) => () => { dostSec = null; cizilen = ''; yolla({ t: 'hamle', pid: p.id, tip, hedef: hedef ?? '', ...ek }); };
-    if (dostSec) ust.push(el('.dizi', {}, el('.bilgi', {}, `${BUYULER[dostSec].ad} kime?`), d.oyuncular.map((q) => el('button', { onclick: hm('buyu', { buyu: dostSec, hedef: q.id }) }, q.ad, el('small', {}, `${q.can} / ${q.azami} can`))), el('button.yalin', { onclick: () => { dostSec = null; eylemCiz(); } }, 'Vazgeç')));
-    else ust.push(d.yer.dusmanlar.length > 1 && el('.bilgi', {}, `Hedef: ${ad(hedef)}${bolgeAdi(hedef) ? ` (${bolgeAdi(hedef)})` : ''}.`, el('span', {}, ' Değiştirmek için düşmana tıkla.')), el('.dizi', {}, el('button', { onclick: hm('saldir') }, sn.silah[0], el('small', {}, `${sn.silah[1]} hasar`)), sn.buyu.map((b) => { const q = BUYULER[b]; return el('button', { disabled: p.mana < q.bedel, onclick: q.tur === 'sifa' && d.oyuncular.length > 1 ? () => { dostSec = b; eylemCiz(); } : hm('buyu', { buyu: b }) }, q.ad, el('small', {}, q.bedel ? `${q.zar}, ${q.bedel} büyü gücü` : q.zar)); }), p.esya.includes('Şifa iksiri') && el('button', { onclick: hm('iksir') }, 'İksir iç', el('small', {}, `${p.esya.filter((q) => q === 'Şifa iksiri').length} tane`)), el('button', { onclick: hm('savun') }, 'Savun', el('small', {}, 'zor vurulursun')), el('button', { onclick: hm('kac') }, 'Kaç', el('small', {}, 'hep birlikte'))));
-  } else if (d.oneriler.length) ust.push(el('.dizi', {}, d.oneriler.slice(0, 4).map((o) => el('button', { onclick: () => { giris.value = taslak = o; giris.focus(); } }, o))));
-  const giris = el('input', { value: taslak, maxLength: 400, placeholder: d.savas ? 'Ya da aklına geleni yaz' : `${p.ad} ne yapıyor?`, ariaLabel: 'Ne yapıyorsun', oninput: (e) => { taslak = e.target.value; } });
-  koy(k, ...ust, el('form', { autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); const m = giris.value.trim(); if (!m) return; taslak = ''; sonYazi = m; giris.value = ''; yolla({ t: 'eylem', pid: p.id, metin: m, hedef: (d.savas ? hedef : kartId) ?? '' }); } }, l.length > 1 && !d.savas && el('select', { ariaLabel: 'Kim konuşuyor', onchange: (e) => { secili = e.target.value; eylemCiz(); } }, l.map((id) => el('option', { value: id, selected: id === secili }, ad(id)))), giris, el('button.ana', { type: 'submit' }, siraya ? 'Sıraya yaz' : 'Yap')));
-  if ((yaziyor || (odak && innerWidth > 900)) && !$('#kutu').open && !form) giris.focus({ preventScroll: true });
+  const l = oynanan(), p = bul(d.oyuncular, secili), tur = d.tur ?? { sira: [], hamle: {}, beklenen: [] };
+  const imza = JSON.stringify([l, secili, yok, d.mesgul, tur, d.oneriler, hedef, dostSec, p?.can, p?.mana, p?.esya, d.savas?.bolge, d.savas?.yurudu, d.oyuncular.map((q) => [q.ad, q.can]), d.yer.dusmanlar.length, d.yer.bolgeler]); if (imza === cizilen) return; cizilen = imza;
+  siraCiz(l);
+  const h = p && tur.hamle[p.id], yazdi = !!h && h.durum !== 'pas', ayakta = !!p && p.can > 0, ust = [];
+  const kutular = ayakta && (d.mesgul || !yazdi), kim = l.length > 1 ? `${p?.ad}: ` : '';
+  if (!p) ust.push(el('.bilgi', {}, 'Masayı izliyorsun.'));
+  else if (d.mesgul) ust.push(el('.bilgi.dusun', {}, tur.isleniyor ? (tur.islenen ? `Sıra işleniyor: ${oyuncuAdi(tur.islenen)}` : 'Hamleler işleniyor') : 'Usta düşünüyor'));
+  else if (yazdi) ust.push(h.durum === 'zar' ? zarKutusu(p, h.zar, kim) : hazirKutusu(p, h));
+  else {
+    const gec = !h && el('button.bosgec', { onclick: () => yolla({ t: 'pas', pid: p.id }) }, 'Boş geç');
+    if (h) ust.push(el('.bilgi', {}, `${kim}Bu tur boş geçtin, istersen yine yazabilirsin.`));
+    if (!ayakta) ust.push(el('.bilgi', {}, `${kim}Yerdesin, bir şey yapamazsın.`), gec && el('.dizi', {}, gec));
+    else if (d.savas) {
+      ust.push(bolgeDugmeleri(p));
+      if (dostSec) ust.push(dovusDugmeleri(p));
+      else ust.push(d.yer.dusmanlar.length > 1 && el('.bilgi.hedefi', {}, `Hedef: ${oyuncuAdi(hedef)}${bolgeAdi(hedef) ? ` (${bolgeAdi(hedef)})` : ''}.`, el('span', {}, ' Değiştirmek için düşmana tıkla.')), el('.dizi', {}, gec, dovusDugmeleri(p)));
+    } else ust.push(el('.dizi', {}, gec, d.oneriler.slice(0, 4).map((o) => el('button', { onclick: () => { taslakAl(p.id).eylem = eylemGiris.value = o; eylemGiris.focus(); } }, o))));
+  }
+  // Yerde yatan ya da bağlantısı kopan beklenmeden devam edilebilir
+  if (p && !d.mesgul) {
+    const kalan = tur.beklenen.filter((id) => bul(d.oyuncular, id)?.can <= 0 || yok.includes(id)).map((id) => [id, id !== p.id ? p.id : l.find((q) => q !== id)]).filter(([, ben]) => ben);
+    if (kalan.length) ust.push(el('.dizi.onsuzlar', {}, kalan.map(([id, ben]) => el('button', { onclick: () => yolla({ t: 'onsuz', pid: ben, kim: id }) }, `${oyuncuAdi(id)} olmadan devam`))));
+  }
+  koy(ustk, ...ust);
+  const gizliydi = yazForm.hidden; yazForm.hidden = !kutular; gonderDugme.disabled = !!d.mesgul;
+  if (p) {
+    const t = taslakAl(p.id); if (formKim !== p.id) { formKim = p.id; sozGiris.value = t.soz; eylemGiris.value = t.eylem; }
+    yazForm.classList.toggle('once-eylem', t.once === 'eylem');
+    if (kutular && gizliydi && innerWidth > 900 && document.activeElement === document.body && !$('#kutu').open && !form) (t.once === 'eylem' ? eylemGiris : sozGiris).focus({ preventScroll: true });
+  }
 }
 
 // ---- bilgi kartı ----
