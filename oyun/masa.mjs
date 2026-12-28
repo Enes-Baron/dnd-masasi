@@ -10,7 +10,7 @@ import { haberAni, olumAni, ustaAni } from './hafiza.mjs';
 import { d, zarAt, ustalik, karakterKur, seviyeKontrol, esik } from './kurallar.mjs';
 import { istemKur, kuralliUsta, tavirSoz, saatSoz } from './usta.mjs';
 import { sor, jsonAyikla } from './yz.mjs';
-import { alisverisArtigi } from './bilgi.mjs';
+import { alisveris, niyetMetni } from './bilgi.mjs';
 import { ekle } from './dil.mjs';
 import { bolgeler, komsuMu } from '../web/ortak/bolge.mjs';
 import { isBelirle, gizliZorluk, etki, dusmanFelaketi } from './tur.mjs';
@@ -189,8 +189,11 @@ export class Masa {
       return true;
     });
     // Usta "bu bir saldırı" dediyse vuruşu kod işler; ilk saldıran karşıdakiyse dövüşü kod başlatır
-    const rakip = !k.savas && l.length && typeof c.saldiri === 'string' ? [...y.kisiler, ...y.dusmanlar].find((q) => q.id === c.saldiri) : null, adaylar = l.filter((h) => !h.kesin && h.eylem),
-      vuran = (rakip && adaylar.find((h) => h.hedef === rakip.id || h.zar?.hedef === rakip.id || this.hedefi(h.eylem, '').hedef?.id === rakip.id)) ?? adaylar.find((h) => niyetOku(h.eylem).saldiri) ?? adaylar.find((h) => h.zar?.yuz === 20) ?? adaylar[0];
+    // turda yalnız alışveriş varsa, yapay zekâ usta ne derse desin dövüş çıkmaz
+    const alim = (h) => yasarMi(k) && !h.kesin && h.eylem && alisveris(this, h.eylem)?.bulunan && !niyetOku(niyetMetni(this, h.eylem)).saldiri, pazar = l.length > 0 && l.every(alim);
+    if (pazar) ol = ol.filter((o) => !['kisi_saldirir', 'savas', 'hasar'].includes(o?.tur));
+    const rakip = !pazar && !k.savas && l.length && typeof c.saldiri === 'string' ? [...y.kisiler, ...y.dusmanlar].find((q) => q.id === c.saldiri) : null, adaylar = l.filter((h) => !h.kesin && h.eylem && !alim(h)),
+      vuran = (rakip && adaylar.find((h) => h.hedef === rakip.id || h.zar?.hedef === rakip.id || this.hedefi(h.eylem, '').hedef?.id === rakip.id)) ?? adaylar.find((h) => niyetOku(niyetMetni(this, h.eylem)).saldiri) ?? adaylar.find((h) => h.zar?.yuz === 20) ?? adaylar[0];
     if (c.karar === 'saldiri' && !k.savas && vuran) {
       const x = rakip ?? this.hedefi(vuran.eylem, vuran.hedef).hedef;
       if (x) {
@@ -218,7 +221,7 @@ export class Masa {
     return c;
   }
   sinirCek(satirlar) { for (const g of this.kayit.gunluk) if (satirlar.includes(g.n)) g.disi = true; this.yaz('sistem', SINIR, null, { disi: true }); }
-  hedefi(metin, secili) { const y = this.yer(); return hedefBul(niyetOku(metin).t, { dusmanlar: y.dusmanlar, kisiler: y.kisiler, oluler: this.oluler(y), rolAd: (x) => rol(x.rol)?.ad ?? '', secili, savas: !!this.kayit.savas }); }
+  hedefi(metin, secili) { const y = this.yer(); return hedefBul(niyetOku(niyetMetni(this, metin)).t, { dusmanlar: y.dusmanlar, kisiler: y.kisiler, oluler: this.oluler(y), rolAd: (x) => rol(x.rol)?.ad ?? '', secili, savas: !!this.kayit.savas }); }
   // Vuruşun zarı: hedef sayı atmadan önce bellidir
   vurusZar(p, x, eylem, { buyu = '', hazir = false, yer = '' } = {}) {
     const n = niyetOku(eylem), sn = sinif(p.sinif), kisi = this.yer().kisiler.includes(x), b = this.bilgi(kisi ? { azami: this.kisiGucu(x) } : x), can = kisi ? this.kisiGucu(x) : x.can, by = BUYULER[buyu], olum = !hazir && n.olum, buyulu = hazir ? !!by : n.buyu, acemi = !hazir && n.buyu && (!sn.buyu.length || p.mana < 1);
@@ -278,7 +281,7 @@ export class Masa {
       case 'haber': this.haber(o.metin, kis(o.siddet, 1, 3), kis(o.itibar, -30, 30)); break;
       case 'grup': { const g = k.gruplar.find((q) => q.id === o.grup); if (g) { g.tavir = kis(g.tavir + kis(o.tavir, -30, 30), -100, 100); const a = kis(o.adim, 0, 2); if (a) this.grupAdim(g, a); } break; }
       case 'not': y.notlar.push(temiz(o.metin, 160)); y.notlar = y.notlar.slice(-14); break;
-      case 'sir': if (hedef) { hedef.hakkinda.push(temiz(o.metin, 160)); hedef.hakkinda = hedef.hakkinda.slice(-20); this.yaz('sistem', `${hedef.ad} yeni bir şey öğrendi, kartına yazıldı.`); } break;
+      case 'sir': if (hedef && !(yasarMi(this.kayit) && hedef.hakkinda.includes(temiz(o.metin, 160)))) { hedef.hakkinda.push(temiz(o.metin, 160)); hedef.hakkinda = hedef.hakkinda.slice(-20); this.yaz('sistem', `${hedef.ad} yeni bir şey öğrendi, kartına yazıldı.`); } break;
       case 'tecrube': this.tecrube(kis(o.miktar, 1, 40)); break;
       case 'soylenti': case 'soylenti_bitti': case 'sir_acildi': case 'dert_bitti': case 'satin_al': yasayanOlay(this, o, kendi); break;
       case 'sure': this.zaman(kis(o.saat, 0, 12)); break;
@@ -392,7 +395,7 @@ export class Masa {
   }
   // Serbest yazılan eylem
   serbestHamle(p, h) {
-    const k = this.kayit, y = this.yer(), savasta = !!k.savas, n = niyetOku(h.eylem), hb = this.hedefi(h.eylem, h.hedef), isk = !savasta && !hb.olu && iskenceMi(h.eylem);
+    const k = this.kayit, y = this.yer(), savasta = !!k.savas, n = niyetOku(niyetMetni(this, h.eylem)), hb = this.hedefi(h.eylem, h.hedef), isk = !savasta && !hb.olu && iskenceMi(h.eylem);
     if ((n.saldiri || isk) && !hb.hedef && !hb.olu && y.kisiler.length > 1) return { hata: 'Kime? Adını yaz ya da önce figürüne tıkla.', metin: h.eylem };
     const yol = savasta && !hb.olu ? bolgeOku(h.eylem, y) : null;
     if (yol && yol.bolge.id !== this.bolge(p) && !k.savas.yurudu[p.id]) {
@@ -411,10 +414,9 @@ export class Masa {
   isNe(h, muhatap) {
     if (!yasarMi(this.kayit)) return isBelirle(h, muhatap);
     if (h.eylem && PARASIZ.test(katla(h.eylem)) && !riskOku(h.eylem)) return { yuz: 20, is: 'gizli', beceri: 'cev', zorluk: 14, neden: 'Eli yakalanmadan iş görecek mi', kaynak: 'eylem' };
-    const eylem = alisverisArtigi(this, h.eylem), soz = alisverisArtigi(this, h.soz);
-    if (eylem == null && soz == null) return isBelirle(h, muhatap);
-    const i = isBelirle({ eylem: eylem ?? h.eylem, soz: soz ?? h.soz }, muhatap);
-    return i.is === 'genel' ? isBelirle({ soz: soz ?? h.soz }, muhatap) : i;       // "kaça, bir tane ver" gibi laflar beceri istemez
+    const eylem = niyetMetni(this, h.eylem), soz = niyetMetni(this, h.soz), i = isBelirle({ eylem, soz }, muhatap);
+    if (!(h.eylem && alisveris(this, h.eylem)) && !(h.soz && alisveris(this, h.soz))) return i;
+    return i.is === 'genel' ? isBelirle({ soz }, muhatap) : i;       // "kaça, bir tane ver" gibi laflar beceri istemez
   }
   isZari(p, h, hb) {
     const y = this.yer(), i = this.isNe(h, y.kisiler.length + y.dusmanlar.length > 0), metin = i.kaynak === 'soz' ? h.soz : h.eylem, x = hb.hedef ?? this.hedefi(h.soz, h.hedef).hedef;

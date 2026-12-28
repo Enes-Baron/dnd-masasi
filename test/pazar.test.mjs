@@ -1,0 +1,149 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Masa } from '../oyun/masa.mjs';
+import { halk, fiyatBul, olumKini, dertGunu } from '../oyun/yasayan.mjs';
+import { yerUret } from '../oyun/dunya.mjs';
+import { ekle } from '../oyun/dil.mjs';
+import { DUKKANLAR } from '../oyun/parcalar.mjs';
+import { niyetOku } from '../oyun/niyet.mjs';
+import { niyetMetni, belirtme, ustaBilgisi, adGeciyor } from '../oyun/bilgi.mjs';
+import { istemKur, kuralliUsta } from '../oyun/usta.mjs';
+
+const form = { ad: 'Bora', irk: 'insan', sinif: 'savasci', nitelik: { guc: 15, cev: 12, day: 14, zek: 8, bil: 10, kar: 13 } };
+const kucuk = (s) => s.toLocaleLowerCase('tr');
+// Açık dükkânı olan bir yerleşim; sahibi meydanda
+function kur(tohum = 'pazar') {
+  const kayit = Masa.yeni({ tohum }), m = new Masa(kayit, { hiz: 0 });
+  for (let x = 1; ; x++) if (['kasaba', 'sehir'].includes(yerUret(kayit.tohum, x, 0, 3).tur)) { kayit.konum = `${x},0`; break; }
+  const id = m.karakterEkle(form, 's').id, y = m.yer(), d = y.dukkanlar[0], q = halk(y).find((x) => x.id === d.sahip);
+  if (!y.kisiler.includes(q)) { y.uzakta = y.uzakta.filter((x) => x !== q); y.kisiler.push(q); }
+  const p = m.oyuncu(id); p.altin = 999;
+  return { m, k: kayit, y, d, q, p, id };
+}
+const cumleler = (q, fiyat, mal) => [`${ekle(q.ad.split(' ')[0], 'den')} ${fiyat} altına ${mal} almak istiyorum`, `${ekle(q.ad.split(' ')[0], 'e')} ${fiyat} altın verip ${mal} alırım`, `${mal} ne kadar, bir tane ver`, `${mal} satın alıyorum`];
+
+test('bütün dükkân malları: satın alma cümlesi saldırı, beceri zarı ya da hırsızlık olmaz', () => {
+  const { m, d, q, p } = kur();
+  const kotu = [];
+  for (const [ad, , fiyat] of DUKKANLAR.flatMap((x) => x.mal)) {
+    d.mal = [{ ad, tur: 'diger', fiyat, adet: 3 }];
+    for (const eylem of cumleler(q, fiyat, kucuk(ad))) {
+      const h = { eylem, soz: '' };
+      const r = m.serbestHamle(p, h) ?? null;
+      const c = kuralliUsta(m, { oyuncu: p, eylem });
+      if (r || (h.zar && h.zar.yuz !== 10) || h.zar?.vurus || niyetOku(niyetMetni(m, eylem)).saldiri || !c.olaylar.some((o) => o.tur === 'satin_al' && o.mal === ad)) kotu.push(`${eylem} -> ${JSON.stringify(h.zar)} ${c.anlati}`);
+    }
+  }
+  assert.deepEqual(kotu, []);
+});
+
+test('satılmayan ya da biten mal da saldırı sayılmaz; kelle ve hırsızlık sözleri yerinde', () => {
+  const { m, d, q, p } = kur();
+  d.mal = [{ ad: 'Kelle çorbası', tur: 'yiyecek', fiyat: 3, adet: 0 }];
+  const ad = q.ad.split(' ')[0];
+  for (const eylem of [`${ekle(ad, 'den')} kelle çorbası almak istiyorum`, `${ekle(ad, 'den')} ateş tozu alırım`]) {
+    const h = { eylem, soz: '' }; m.serbestHamle(p, h);
+    assert.ok(!h.zar?.vurus, eylem);
+  }
+  for (const eylem of [`${ekle(ad, 'in')} kellesini alırım`, `${ekle(ad, 'in')} kellesini keserim`]) {
+    const h = { eylem, soz: '' }; m.serbestHamle(p, h);
+    assert.ok(h.zar?.vurus, eylem);
+  }
+  d.mal = [{ ad: 'Fıçı', tur: 'diger', fiyat: 7, adet: 2 }, { ad: 'Kelle çorbası', tur: 'yiyecek', fiyat: 3, adet: 2 }];
+  for (const eylem of ['fıçı çalarım', 'parasını vermeden fıçı alırım', 'kelle çorbası çalarım', 'fıçıyı gizlice alırım', `${ekle(ad, 'den')} fıçı aşırırım`]) {
+    const h = { eylem, soz: '' }; m.serbestHamle(p, h);
+    assert.equal(h.zar?.yuz, 20, eylem); assert.equal(h.zar.is, 'gizli', eylem); assert.ok(!h.zar.vurus);
+  }
+});
+
+test('yapay zekâ usta saldırı dese de alışverişten dövüş çıkmaz', async () => {
+  const { m, k, q, d, id } = kur();
+  d.mal = [{ ad: 'Kelle çorbası', tur: 'yiyecek', fiyat: 3, adet: 2 }];
+  m.yz = { acik: true };
+  m.ustayaSor = async () => ({ yz: true, anlati: 'Kaşık sesi duyuluyor.', replikler: [], olaylar: [{ tur: 'kisi_saldirir', kisi: q.id }], karar: 'saldiri', saldiri: q.id });
+  await m.eylem(id, `${ekle(q.ad.split(' ')[0], 'den')} 3 altına kelle çorbası almak istiyorum`);
+  if (k.tur.hamle[id]?.durum === 'zar') await m.zar(id);
+  assert.ok(!k.savas);
+});
+
+test('40 tohumda satın alma: altın düşer, eşya gelir, beceri zarı yok', async () => {
+  for (let i = 0; i < 44; i++) {
+    const { m, k, d, q, p, id } = kur(`al${i}`), mal = d.mal.find((x) => x.adet > 0), fiyat = fiyatBul(k, mal), n = k.gunluk.length, once = p.esya.length;
+    await m.eylem(id, cumleler(q, fiyat, kucuk(mal.ad))[i % 4]);
+    if (k.tur.hamle[id]?.durum === 'zar') await m.zar(id);
+    const yeni = k.gunluk.slice(n);
+    assert.ok(yeni.some((g) => g.tur === 'sistem' && g.metin === `Bora ${fiyat} altına aldı: ${mal.ad}.`), yeni.map((g) => g.metin).join(' | '));
+    assert.ok(p.esya.length > once && p.esya.includes(mal.ad));
+    assert.ok(yeni.filter((g) => g.tur === 'zar').every((g) => /Şans/.test(g.metin)));
+    assert.ok(!k.savas);
+  }
+});
+
+test('zam varken görünüm, ustanın listesi ve kesilen fiyat aynı', async () => {
+  const { m, k, y, d, q, p, id } = kur();
+  d.mal = [{ ad: 'Fıçı', tur: 'diger', fiyat: 10, adet: 2 }]; k.fiyat = 130;
+  assert.equal(m.gorunum().yer.dukkanlar.find((x) => x.id === d.id).mal[0].fiyat, 13);
+  assert.match(ustaBilgisi(m), /Fıçı 13/);
+  assert.ok(!istemKur(m, 'x').includes('pahalı'));
+  k.surum = 2; assert.ok(istemKur(m, 'x').includes('yüzde 30 pahalı')); k.surum = 3;
+  await m.eylem(id, `${ekle(q.ad.split(' ')[0], 'den')} 13 altına fıçı almak istiyorum`);
+  if (k.tur.hamle[id]?.durum === 'zar') await m.zar(id);
+  assert.ok(k.gunluk.some((g) => g.metin === 'Bora 13 altına aldı: Fıçı.'));
+  assert.ok(y && p);
+});
+
+test('sohbetlerde kendi adı replikte geçmez, ".." çıkmaz, aynı söz art arda gelmez, hafıza sözü düzgün', () => {
+  for (let i = 0; i < 32; i++) {
+    const { m, k, y, p } = kur(`soh${i}`);
+    for (const q of y.kisiler) {
+      let onceki = '';
+      for (let j = 0; j < 4; j++) {
+        k.sayac++;
+        const c = kuralliUsta(m, { oyuncu: p, eylem: `${q.ad.split(' ')[0]} ile konuşurum` });
+        const metin = [c.anlati, ...c.replikler.map((r) => r.soz)].join(' ');
+        assert.doesNotMatch(metin, /(?<!\.)\.\.(?!\.)|undefined|null|[{}]|Meydanda bilmeyen/);
+        for (const r of c.replikler) { const s = halk(y).find((x) => x.ad === r.kim); if (s) assert.ok(!adGeciyor(r.soz, s), `${r.kim}: ${r.soz}`); }
+        const istek = q.istek?.replace(/[.\s]+$/, '');
+        const anlatti = !!istek && c.anlati.includes(istek);
+        assert.ok(!(anlatti && onceki === 'istek'), c.anlati);
+        onceki = anlatti ? 'istek' : '';
+      }
+      const c = kuralliUsta(m, { oyuncu: p, eylem: `${q.ad.split(' ')[0]} adlı kişiyi ikna ederim`, zar: { dogal: 15, basari: true }, sonuc: 'basarili' });
+      for (const o of c.olaylar) m.uygula(o);
+      for (const s of q.hafiza) { assert.ok(s.length > 10 && s.includes('Bora'), s); assert.doesNotMatch(s, /undefined|null|\.\./); }
+    }
+  }
+});
+
+test('bilinen derdi ikna yeniden vermez; "yeni bir şey öğrendi" yalnız yeniyse çıkar', () => {
+  const { m, k, p, q } = kur();
+  q.anlatti = [q.dert]; p.hakkinda = [];
+  const gorulen = new Set();
+  for (let i = 0; i < 8; i++) {
+    k.sayac++;
+    const c = kuralliUsta(m, { oyuncu: p, eylem: `${q.ad.split(' ')[0]} adlı kişiyi ikna ederim`, zar: { dogal: 15, basari: true }, sonuc: 'basarili' });
+    for (const o of c.olaylar.filter((x) => x.tur === 'sir')) { assert.notEqual(o.metin, `${q.ad}: ${q.dert}`); assert.ok(!gorulen.has(o.metin), o.metin); gorulen.add(o.metin); m.uygula(o); }
+  }
+  const say = () => k.gunluk.filter((g) => /yeni bir şey öğrendi/.test(g.metin)).length, n = say();
+  m.uygula({ tur: 'sir', kim: p.id, metin: 'deneme' }); m.uygula({ tur: 'sir', kim: p.id, metin: 'deneme' });
+  assert.equal(say(), n + 1);
+});
+
+test('ölen kişinin derdi biter ve ilerlemez; dertten ölüm öteki derdi de kapatır', () => {
+  const { m, k, y, q } = kur();
+  const diger = y.kisiler.find((x) => x !== q);
+  y.dertler = [{ id: 'd1', kim: [q.id], metin: 'a', asamalar: ['Bir.', 'İki.'], asama: 0, sonuclar: [] }];
+  olumKini(y, { id: q.id, ad: q.ad }, 'Bora');
+  for (let i = 0; i < 20; i++) { k.gun++; dertGunu(m); }
+  assert.ok(y.dertler[0].bitti); assert.equal(y.dertler[0].asama, 0);
+  y.dertler = [{ id: 'd2', kim: [diger.id], metin: 'b', asamalar: ['Öldü.', 'Sonra.'], asama: 0, sonuclar: [{ olen: diger.id }] }, { id: 'd3', kim: [diger.id], metin: 'c', asamalar: ['Üç.'], asama: 0 }];
+  k.konum = '999,999';
+  y.gorulduGun = k.gun;
+  for (let i = 0; i < 6; i++) { k.gun++; y.gorulduGun = k.gun; dertGunu(m); if (y.dertler[0].asama) break; }
+  assert.equal(y.dertler[1].bitti, true);
+});
+
+test('ekler: Zülal\'i ve cins isimde kesmesiz belirtme', () => {
+  assert.equal(ekle('Zülal', 'i'), "Zülal'i");
+  for (const [ad, b] of [['Fıçı', 'fıçıyı'], ['Diş ağrısı karanfili', 'diş ağrısı karanfilini'], ['Döşek (bir gece)', 'döşeği'], ['Tütsülenmiş but', 'tütsülenmiş budu'], ['Sadak', 'sadağı'], ['Bir avuç çivi', 'bir avuç çiviyi'], ['Nal takımı', 'nal takımını'], ['Güveç', 'güveci']]) assert.equal(belirtme(ad), b);
+});

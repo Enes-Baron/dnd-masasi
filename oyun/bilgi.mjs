@@ -5,7 +5,7 @@ import { uzaklik } from './dunya.mjs';
 import { ekle, buyukHarf } from './dil.mjs';
 import { sozcukler, katla, HIRSIZLIK } from './niyet.mjs';
 import { rutinde } from './kasaba.mjs';
-import { ADLAR } from './parcalar.mjs';
+import { ADLAR, DUKKANLAR } from './parcalar.mjs';
 import { halk, yasarMi, fiyatBul } from './yasayan.mjs';
 
 const SINIR = 2800;
@@ -197,6 +197,28 @@ export function alisverisArtigi(m, metin) {
   return metin.split(/\s+/).filter((t) => !kokler.some((k) => sozcukler(t)[0]?.startsWith(k))).join(' ').replace(/\b(bana ver|ver bana)\p{L}*/giu, 'ver');
 }
 
+// Birden çok sözcüklü mal adları (kökleriyle): "kelle çorbası" kafa kesme, "ateş tozu" saldırı sanılmasın
+const UZUN_MAL = DUKKANLAR.flatMap((d) => d.mal).map(([ad]) => sozcukler(ad.replace(/\(.*\)/, ''))).filter((p) => p.length > 1)
+  .map((p) => p.map((w, i) => (i === p.length - 1 && w.length > 4 ? w.replace(/(si|su|i|u)$/, '') : w.replace(/k$/, ''))));
+// Niyet (saldırı, hedef, risk, zar) okunmadan önce mal adları ayıklanır. Yalnız yaşayan dünya; çalma sözü yerinde kalır.
+export function niyetMetni(m, metin) {
+  if (!metin || !yasarMi(m.kayit)) return metin;
+  const t = (alisverisArtigi(m, metin) ?? metin).split(/\s+/);
+  for (const kok of UZUN_MAL) for (let i = t.length - kok.length; i >= 0; i--) if (kok.every((k, j) => sozcukler(t[i + j] ?? '')[0]?.startsWith(k))) t.splice(i, kok.length);
+  return t.join(' ');
+}
+
+// Mal adının belirtme hâli. Cins isimde kesme olmaz: fıçıyı, takımını, sandığı.
+export function belirtme(ad) {
+  const s = ad.replace(/\s*\(.*\)/, '').toLocaleLowerCase('tr'), sozler = s.split(' '), son = sozler.at(-1);
+  if (son === 'but') return `${s.slice(0, -1)}du`;
+  const i = { a: 'ı', ı: 'ı', o: 'u', u: 'u', e: 'i', i: 'i', ö: 'ü', ü: 'ü' }[[...son].filter((c) => 'aıoueiöü'.includes(c)).at(-1) ?? 'a'];
+  if (/[ıiuü]$/.test(son) && sozler.length > 1 && !['çivi', 'sıvı', 'sökücü'].includes(son)) return `${s}n${i}`;
+  if (/[aıoueiöü]$/.test(son)) return `${s}y${i}`;
+  if ((son.match(/[aıoueiöü]/g) ?? []).length < 2) return s + i;
+  return s.replace(/nk$/, 'ng').replace(/[çkp]$/, (h) => ({ ç: 'c', k: 'ğ', p: 'b' })[h]) + i;
+}
+
 // "X'ten hançer satın alıyorum": {anlati, soz, kisi, olay?} ya da alışveriş değilse null. s: ustanın sec'i.
 export function satinAl(m, p, eylem, s) {
   const niyet = p && alisveris(m, eylem); if (!niyet) return null;
@@ -212,7 +234,7 @@ export function satinAl(m, p, eylem, s) {
   if (p.altin < fiyatBul(m.kayit, mal)) return { kisi: q, anlati: s('al-para', [`${q.ad} kesene bakıp malı geri çekiyor.`, `${q.ad} avucundaki altını sayıp kaşını kaldırıyor.`, `${q.ad} elini uzatıyor, sonra geri alıyor.`, `${q.ad} tezgâha iki kez vurup bekliyor.`]),
     soz: s('al-para-soz', ['Bu paraya olmaz.', 'Kesen yetmiyor, sonra gel.', 'Veresiye yok bende.', 'Altını tamamla, öyle konuşalım.']) };
   return { kisi: q, olay: { tur: 'satin_al', kim: p.id, dukkan: d.id, mal: mal.ad },
-    anlati: s('al-oldu', [`${q.ad} ${mal.ad.toLocaleLowerCase('tr')} için elini uzatıp altını sayıyor.`, `${q.ad} ${ekle(mal.ad.toLocaleLowerCase('tr'), 'i')} bir beze sarıp ${ekle(p.ad, 'e')} veriyor.`, `Altın el değiştiriyor. ${mal.ad} artık ${p.ad} adlı yolcunun.`, `${q.ad} paraları dişiyle yoklayıp ${ekle(mal.ad.toLocaleLowerCase('tr'), 'i')} tezgâha koyuyor.`]),
+    anlati: s('al-oldu', [`${q.ad} ${mal.ad.toLocaleLowerCase('tr')} için elini uzatıp altını sayıyor.`, `${q.ad} altını alıp ${belirtme(mal.ad)} ${ekle(p.ad, 'e')} teslim ediyor.`, `Altın el değiştiriyor. ${mal.ad} artık ${ekle(p.ad, 'in')}.`, `${q.ad} paraları dişiyle yoklayıp ${belirtme(mal.ad)} ${ekle(p.ad, 'e')} ayırıyor.`]),
     soz: s('al-oldu-soz', ['Güle güle kullan.', 'İyi seçim, pişman olmazsın.', 'Geri getirme, almam.', 'Bozulursa bana gel.']) };
 }
 
@@ -260,19 +282,29 @@ export function derttenKonus(m, kisi, t, s) {
   const bag = (kisi.bag ?? []).map((g) => ({ tur: g.tur, q: halk(y).find((x) => x.id === g.kim) })).find((x) => x.q);
   const konular = [kisi.istek && 'istek', dert && 'dert', bag && 'bag'].filter(Boolean);
   const n = (m.kayit.anlatim ??= {})[`konu-${kisi.id}`] = (m.kayit.anlatim[`konu-${kisi.id}`] ?? -1) + 1;
-  const konu = konular[n % (konular.length || 1)];
+  const asamaSozu = dert && (dert.asama ? dert.asamalar[dert.asama - 1] : dert.metin);
+  const anahtar = (x) => (x === 'istek' ? kisi.istek : x === 'dert' ? asamaSozu : x === 'bag' ? `bag:${bag.q.id}` : '');
+  let konu = konular[n % (konular.length || 1)];
+  // aynı kişi aynı şeyi art arda iki kez anlatmaz
+  if (konu && anahtar(konu) === kisi.sonSoylenen) konu = konular.find((x) => anahtar(x) !== kisi.sonSoylenen) ?? 'soylendi';
+  kisi.sonSoylenen = konu === 'soylendi' ? '' : anahtar(konu) ?? '';
+  if (kisi.sonSoylenen) anlatildi(kisi, kisi.sonSoylenen, ...(konu === 'dert' ? [dert.metin] : []));
   let anlati, soz;
-  if (konu === 'dert') {
+  if (konu === 'soylendi') {
+    anlati = s('soylendi', [`${kisi.ad} omuz silkiyor.`, `${kisi.ad} başını iki yana sallıyor.`, `${kisi.ad} işine dönüyor.`, `${kisi.ad} bir süre yüzüne bakıyor.`]);
+    soz = s('soylendi-soz', ['Diyeceğimi dedim.', 'Aynı lafı iki kez etmem.', 'Daha yeni anlattım ya.', 'Yeni bir şey yok bende.']);
+  } else if (konu === 'dert') {
     anlati = s('dert', [`${kisi.ad} seni dinlemiyor, aklı başka yerde.`, `${kisi.ad} lafını kesip kendi derdine dönüyor.`, `${kisi.ad} alnını ovuşturuyor.`, `${kisi.ad} sorunu duymazdan geliyor.`]);
-    const is = dert.asama ? dert.asamalar[dert.asama - 1] : dert.metin;
+    const is = asamaSozu;
     // kişi kendinden üçüncü ağızla söz etmez: adı geçiyorsa olayı anlatıcı söyler
     if (adGeciyor(is, kisi)) {
+      anlati = s('dert-ac', [`${kisi.ad} sesini alçaltıp başındaki işi açıyor.`, `${kisi.ad} alnını ovuşturup olanı ortaya döküyor.`, `${kisi.ad} etrafa bakıp kendi meselesine giriyor.`, `${kisi.ad} derin bir soluk alıyor; canını sıkan belli.`]);
       anlati += ` ${/[.!?…]$/.test(is) ? is : `${is}.`}`;
       soz = s('dert-kendi', ['Gördüğün gibi, işin içindeyim.', 'Uzaktan bakması kolay.', 'Bunu bir de bana sor.', 'Lafını etmek istemiyorum, ama hâl bu.']);
     } else soz = s('dert-soz', [`Sen onu bırak. ${is}`, `Bizim başımız dertte. ${is}`, `Haberin yok mu? ${is}`, `Kimse konuşmuyor ama durum şu. ${is}`]);
   } else if (konu === 'bag') {
     const o = ilkAd(bag.q);
-    anlati = s('bag', [`${kisi.ad} işine ara veriyor.`, `${kisi.ad} etrafa göz atıyor.`, `${kisi.ad} iç çekiyor.`, `${kisi.ad} sana dönüp kısık sesle konuşuyor.`]) + ` ${kisi.ad} laf arasında ${BAG_SOZU[bag.tur] ?? 'tanıdığı'} ${ekle(o, 'i')} anıyor.`;
+    anlati = s('bag', [`${kisi.ad} işine ara veriyor.`, `${kisi.ad} etrafa göz atıyor.`, `${kisi.ad} iç çekiyor.`, `${kisi.ad} sana dönüp kısık sesle konuşuyor.`]) + ` Laf arasında ${BAG_SOZU[bag.tur] ?? 'tanıdığı'} ${ekle(o, 'i')} anıyor.`;
     soz = s(`bag-${bag.tur === 'düşman' ? 'kotu' : 'iyi'}`, bag.tur === 'düşman'
       ? [`${o} buralardaysa ben yokum.`, `${ekle(o, 'e')} güvenme, sonra söylemedi deme.`, `${o} yine bir şeyler karıştırıyor.`, `${ekle(o, 'le')} aramız bozuk, sorma.`]
       : [`${o} bugün ortalıkta görünmedi, merak ettim.`, `${ekle(o, 'e')} sor, o benden iyi bilir.`, `${o} olmasa bu işlerin altından kalkamazdım.`, `${ekle(o, 'i')} gördün mü? Son günlerde bir tuhaf.`]);
@@ -280,18 +312,33 @@ export function derttenKonus(m, kisi, t, s) {
     const is = String(kisi.istek ?? '').replace(/[.\s]+$/, ''), A = kisi.ad;
     anlati = is ? s('istek-anlat', [
       `${A} lafı döndürüp dolaştırıp aynı yere getiriyor: ${is}.`,
-      `Biraz kurcalayınca ağzındaki baklayı çıkarıyor. ${A} ${is}.`,
+      `Biraz kurcalayınca ${A} ağzındaki baklayı çıkarıyor: ${is}.`,
       `${A} ne zamandır aklında bir şey taşıyor: ${is}.`,
-      `Meydanda bilmeyen kalmamış, ${A} ${is}.`,
-      `Lafın sonu yine oraya varıyor. ${A} ${is}.`,
+      `${A} biraz tartıyor, sonra içindekini söylüyor: ${is}.`,
+      `${A} ile konuşunca lafın sonu hep aynı yere varıyor: ${is}.`,
       `${A} sorunu yarım cevaplayıp kendi işine dönüyor. Aklındaki belli: ${is}.`,
       `${A} bir iç çekiyor, sonra söylüyor: ${is}.`,
-      `Sorunca saklamıyor. ${A} ${is}.`,
+      `Sorunca ${A} saklamıyor: ${is}.`,
     ]) : s('istek', [`${A} konuşurken gözü kendi işinde.`, `${A} önce kendi meselesine dönüyor.`, `${A} elindekini bırakmadan cevap veriyor.`, `${A} sana bakıyor, ama aklı belli ki başka yerde.`]);
     soz = s('istek-soz', ['Benim derdim bana yetiyor.', 'Yardımın dokunacaksa konuşalım.', 'Şu işim bitmeden rahat yok bana.', 'Herkesin bir hesabı var, benimki de bu.']);
   }
   if (sir && t >= 20) anlati += ` ${ipucuSoz(y, kisi, sir, s)}`;
   return [anlati, soz];
+}
+
+const anlatildi = (kisi, ...x) => { kisi.anlatti = [...new Set([...(kisi.anlatti ?? []), ...x])].slice(-12); };
+export const biliniyor = (p, kisi, x) => !x || !!kisi.anlatti?.includes(x) || p.hakkinda.some((h) => h.startsWith(`${kisi.ad}: ${x}`.slice(0, 150)));
+// İkna tuttu ama derdi zaten biliniyor: sır ipucu, bağ ya da duyduğu bir söz. {anlati, not, replik?} ya da null.
+export function yeniBilgi(m, p, kisi, sir, s) {
+  const y = m.yer(), ver = (x, sonuc) => { anlatildi(kisi, x); return { not: x, ...sonuc }; };
+  if (sir?.ipucu && !biliniyor(p, kisi, sir.ipucu)) return ver(sir.ipucu, { anlati: ipucuSoz(y, kisi, sir, s) });
+  for (const g of kisi.bag ?? []) {
+    const q = halk(y).find((x) => x.id === g.kim); if (!q) continue;
+    const x = `${BAG_SOZU[g.tur] ?? 'tanıdığı'} ${ilkAd(q)}`;
+    if (!biliniyor(p, kisi, x) && !biliniyor(p, kisi, `bag:${q.id}`)) return ver(x, { anlati: `Laf arasında ${BAG_SOZU[g.tur] ?? 'tanıdığı'} ${ekle(ilkAd(q), 'i')} anıyor.` });
+  }
+  const duyum = (kisi.bilir ?? []).map((b) => b.anlatim).find((a) => a?.length > 40 && !adGeciyor(a, kisi) && !biliniyor(p, kisi, a));
+  return duyum ? ver(duyum, { anlati: `Kulağına gelen bir şeyi aktarıyor.`, replik: duyum }) : null;
 }
 
 // Varışta: buraya dair söylentinin izi ve yokken olanlar. {anlati, replik?}

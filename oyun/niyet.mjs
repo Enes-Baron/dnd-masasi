@@ -44,9 +44,10 @@ export function riskOku(metin) {
 export function niyetOku(metin) {
   const acik = String(metin ?? '').replace(/"[^"]*"|“[^”]*”|«[^»]*»/g, ' '), t = sozcukler(acik), var_ = (re) => t.some((w) => re.test(w));
   const uzuv = var_(UZUV), silah = var_(SILAH);
-  const fiil = t.findIndex((w) => !OLUMSUZ.test(w) && (VUR.test(w) || (uzuv && UZUVLA.test(w))));
+  const kafaAl = t.some((w) => /^(kelle|kafa)/.test(w));      // "kellesini alırım": kafa kesme
+  const fiil = t.findIndex((w) => !OLUMSUZ.test(w) && (VUR.test(w) || (uzuv && UZUVLA.test(w)) || (kafaAl && /^al(irim|iriz|acagim)$/.test(w))));
   const zayif = fiil < 0 ? t.findIndex((w) => !OLUMSUZ.test(w) && HEDEFLE.test(w)) : -1;
-  const i = fiil >= 0 ? fiil : zayif, olum = t.some((w) => /^(oldur|gebert|infaz|idam)/.test(w)) || (var_(KAFA) && t.some((w) => UZUVLA.test(w) || /^kes/.test(w))) || /ikiye (bol|ayir|bic)/.test(t.join(' '));
+  const i = fiil >= 0 ? fiil : zayif, olum = t.some((w) => /^(oldur|gebert|infaz|idam)/.test(w)) || (var_(KAFA) && t.some((w) => UZUVLA.test(w) || /^(kes|al(irim|iriz|acagim)$)/.test(w))) || /ikiye (bol|ayir|bic)/.test(t.join(' '));
   const nesne = i > 0 && NESNE.test(t[i - 1]) && !/^(oldur|saldir)/.test(t[i]), kendine = var_(/^kendi(m|mi|me|ni)$/), soz = var_(SOZ), ceset = var_(CESET), dirilt = var_(DIRILT) || /(hayata|yasama) (don|geri)/.test(t.join(' '));
   const engel = nesne || kendine || soz || ceset || dirilt;
   // zayif: "ateş topu atarım", "onu yakarım" gibi; ancak hedefi adıyla belliyse kesin sayılır

@@ -7,7 +7,7 @@ import { niyetOku, riskOku, katla, PARASIZ, APARMA } from './niyet.mjs';
 import { ilgiliAnilar } from './hafiza.mjs';
 import { grupHazirla, grupBilgi } from './dunya.mjs';
 import { yasarMi } from './yasayan.mjs';
-import { ustaBilgisi, YASAYAN_KURAL, soylentiUydur, satinAl, sirBul, ipucuSoz, derttenKonus, varisIzi, duzelt } from './bilgi.mjs';
+import { ustaBilgisi, YASAYAN_KURAL, soylentiUydur, satinAl, sirBul, ipucuSoz, derttenKonus, varisIzi, duzelt, niyetMetni, biliniyor, yeniBilgi, adGeciyor } from './bilgi.mjs';
 import { bolgeler } from '../web/ortak/bolge.mjs';
 
 export const tavirSoz = (t) => (t <= -60 ? 'can düşmanı' : t <= -25 ? 'düşmanca' : t < -8 ? 'soğuk' : t < 20 ? 'mesafeli' : t < 50 ? 'sıcak' : 'sadık dost');
@@ -70,7 +70,7 @@ export function kendiliginden(m, is) {
   const k = m.kayit, h = is.hamleler ?? [], p = is.oyuncu ?? h[0]?.oyuncu;
   if (!p || k.savas || is.zar || is.kesin || is.tip === 'varis' || m.yer().dusmanlar.length) return null;
   // Turda büyük bir iş varsa dünya araya girmez. Sözde risk aranmaz, yalnız eylemde.
-  const buyuk = (e) => niyetOku(e).saldiri || riskOku(e);
+  const buyuk = (e) => niyetOku(niyetMetni(m, e)).saldiri || riskOku(niyetMetni(m, e));
   if (h.length ? h.some((s) => s.zar?.yuz === 20 || s.kesin || (s.eylem && buyuk(s.eylem))) : buyuk(is.eylem)) return null;
   const anahtar = `${k.gunluk.findLast((g) => g.tur === 'oyuncu')?.n ?? k.sayac}|${is.eylem}`;
   if (k.kendi?.anahtar === anahtar) return k.kendi.soz;
@@ -112,7 +112,7 @@ export function istemKur(m, is) {
     zaman: `${k.gun}. gün, ${saatSoz(k.saat)}`, yer: { ad: y.ad, tur: YER_TURLERI[y.tur].ad, dogasi: BIYOMLAR[y.biyom].ad, bolge: y.bolge, tehlike: `${y.tehdit}/9`, oyunculara_bakisi: tavirSoz(y.itibar), kalici_notlar: y.notlar.slice(-6), nesneler: [...new Set(y.nesneler.map((n) => n.model))] },
     kisiler: yasar ? undefined : kisi, dusmanlar: dus, ölüler: olu, savasta: !!k.savas, buraya_ulasan_haberler: haber, yakin_yerler: yakin,
     gruplar: k.gruplar.map((g) => { const s = grupBilgi(g.id, k.surum); return { id: g.id, ad: s.ad, amac: s.amac, oyunculara: tavirSoz(g.tavir), ilerleme: `${g.saat}/${s.boy}`, hedef: grupHazirla(g, k.surum).hedef, ...(g.son && { son_adim: g.son }) }; }), oyuncular: o,
-    ...(k.fiyat > 100 && { fiyatlar: `yüzde ${k.fiyat - 100} pahalı` }),
+    ...(!yasar && k.fiyat > 100 && { fiyatlar: `yüzde ${k.fiyat - 100} pahalı` }),
     ...(k.savas?.bolge && { dovus_bolgeleri: bolgeler(y).map(({ id, ad, tur }) => ({ id, ad, tur })), kim_nerede: k.savas.bolge }),
   };
   const son = k.gunluk.filter((g) => !g.disi && (['usta', 'oyuncu', 'zar', 'replik'].includes(g.tur) || /(düştü|öldü|yığıldı|başladı|bitti)/.test(g.metin))).slice(-12).map((g) => {
@@ -266,7 +266,7 @@ function kuralliCekirdek(m, is) {
     return v(iz.anlati ? `${anlati} ${iz.anlati}` : anlati);
   }
   if (is.kesin) return v(vurusSoz(m, p, is.kesin, r, y));
-  const n = niyetOku(eylem), olu = m.oluler(y).find((x) => e.includes(x.ad.split(' ')[0].toLocaleLowerCase('tr'))) ?? (n.ceset || is.dirilt ? m.oluler(y).at(-1) : null);
+  const n = niyetOku(niyetMetni(m, eylem)), olu = m.oluler(y).find((x) => e.includes(x.ad.split(' ')[0].toLocaleLowerCase('tr'))) ?? (n.ceset || is.dirilt ? m.oluler(y).at(-1) : null);
   if ((n.dirilt || is.dirilt) && olu) {
     if (!zar) return v(s('dirilt-dene', [
       `${p.ad}, ${ekle(olu.ad, 'in')} başına diz çöküyor. Hava ağırlaşıyor ama ölü kıpırdamıyor.`,
@@ -301,7 +301,7 @@ function kuralliCekirdek(m, is) {
     const al = satinAl(m, p, eylem, s);
     if (al) { if (al.olay) olaylar.push(al.olay); if (al.soz) de(al.kisi, al.soz); return v(al.anlati); }
   }
-  let niyet = NIYET.find(([, re]) => re.test(e))?.[0] ?? 'diger';
+  let niyet = NIYET.find(([, re]) => re.test(niyetMetni(m, eylem).toLocaleLowerCase('tr')))?.[0] ?? 'diger';
   if (niyet === 'saldir' && !n.saldiri && (n.nesne || n.soz)) niyet = n.nesne ? 'tirman' : 'tehdit';
   if (yasarMi(k) && !is.sozlu && (PARASIZ.test(katla(eylem)) || APARMA.test(katla(eylem)))) niyet = 'cal';
   if (is.sozlu && niyet !== 'tehdit' && niyet !== 'ikna') niyet = niyet === 'saldir' ? 'tehdit' : 'sor';       // yalnız konuştuysa yapmadığı işi ona yaptırma
@@ -434,13 +434,24 @@ function kuralliCekirdek(m, is) {
       return v(s('sir-ac', [`${kisi.ad} sesini kısıp her şeyi döküyor: ${sir.metin}`, `${kisi.ad} uzun uzun susuyor, sonra anlatıyor: ${sir.metin}`, `${ekle(kisi.ad, 'in')} direnci kalmıyor. Ağzından şu çıkıyor: ${sir.metin}`, `${kisi.ad} etrafı kolaçan edip fısıldıyor: ${sir.metin}`]));
     }
     olaylar.push({ tur: 'tavir', kisi: kisi.id, miktar: iyi ? 14 : -7, neden: iyi ? `${p.ad} lafının eri çıktı` : `${p.ad} beni kandırmaya çalıştı` });
+    if (iyi && yasarMi(k) && biliniyor(p, kisi, kisi.dert)) {      // derdini zaten biliyor: ikna başka bir şey getirir
+      olaylar.push({ tur: 'tecrube', miktar: 10 });
+      const yeni = yeniBilgi(m, p, kisi, sir, s);
+      if (!yeni) { de_(kisi, 'ikna-bos-soz', ['Peki, sana güveniyorum. Ama bildiğimi biliyorsun.', 'Haklısın. Yine de ekleyecek lafım yok.', 'Tamam, aramız iyi. Anlatacağım bitti.', 'Seni kırmam, ama heybem boş.']); return v(s('ikna-bos', [`${kisi.ad} yumuşuyor, ama anlatacak yeni bir şeyi yok.`, `${kisi.ad} başını sallıyor. Sakladığı başka bir laf çıkmıyor.`, `${kisi.ad} seni dinliyor, sonra ellerini iki yana açıyor.`, `${kisi.ad} ikna oluyor, yalnız söyleyecekleri tükenmiş.`])); }
+      olaylar.push({ tur: 'sir', kim: p.id, metin: `${kisi.ad}: ${yeni.not}` });
+      de_(kisi, 'ikna-oldu-soz', ['Peki, sana güveneceğim.', 'Aklıma yattı.', 'Tamam. Beni pişman etme.', 'Uzun zamandır birine anlatacaktım.']);
+      if (yeni.replik) de_(kisi, 'duyum', [yeni.replik]);
+      return v(`${s('ikna-yeni', [`${kisi.ad} omuzlarını indiriyor.`, `${kisi.ad} başını sallıyor, dili çözülüyor.`, `${kisi.ad} yanına sokuluyor.`, `${kisi.ad} bu kez lafı uzatıyor.`])} ${yeni.anlati}`);
+    }
     const ipucu = iyi && sir ? ` ${ipucuSoz(y, kisi, sir, s)}` : '';
-    if (iyi) { olaylar.push({ tur: 'sir', kim: p.id, metin: `${kisi.ad}: ${kisi.dert}` }, { tur: 'tecrube', miktar: 10 }); de_(kisi, 'ikna-oldu-soz', ['Peki, sana güveneceğim.', 'Aklıma yattı.', 'Tamam. Beni pişman etme.', 'Uzun zamandır birine anlatacaktım.']); return v(s('ikna-oldu', [
+    if (iyi) { if (yasarMi(k)) (kisi.anlatti ??= []).push(kisi.dert); if (yasarMi(k)) kisi.sonSoylenen = kisi.dert; olaylar.push({ tur: 'sir', kim: p.id, metin: `${kisi.ad}: ${kisi.dert}` }, { tur: 'tecrube', miktar: 10 }); de_(kisi, 'ikna-oldu-soz', ['Peki, sana güveneceğim.', 'Aklıma yattı.', 'Tamam. Beni pişman etme.', 'Uzun zamandır birine anlatacaktım.']); return v(s('ikna-oldu', [
       `${kisi.ad} başını sallıyor, sesini alçaltıp derdini açıyor: ${kisi.dert}.`,
       `${kisi.ad} omuzlarını indiriyor. İçindekini söylüyor: ${kisi.dert}.`,
       `${kisi.ad} kapıyı kapatıp yanına geliyor. Fısıltıyla anlatıyor: ${kisi.dert}.`,
       `${kisi.ad} uzun uzun bakıyor, sonra açılıyor: ${kisi.dert}.`,
-    ]) + ipucu); }
+    ].map((x, i) => (yasarMi(k) && adGeciyor(kisi.dert, kisi)
+      // derdin içinde kendi adı geçiyorsa olay ayrı cümle olur, "derdini açıyor: Lodos ..." denmez
+      ? `${[`${kisi.ad} sesini alçaltıp başındaki işi açıyor.`, `${kisi.ad} omuzlarını indirip olanı ortaya döküyor.`, `${kisi.ad} kapıyı kapatıp kendi meselesine giriyor.`, `${kisi.ad} uzun uzun bakıyor, sonra açılıyor.`][i]} ${kisi.dert.replace(/[.\s]+$/, '')}.` : x))) + ipucu); }
     de_(kisi, 'ikna-olmadi-soz', ['Bu masalı başkasına anlat.', 'Olmaz.', 'Bana yutturamazsın.', 'İşim var benim.']);
     return v(s('ikna-olmadi', [`${kisi.ad} yüzünü buruşturuyor.`, `${kisi.ad} başını iki yana sallıyor.`, `${kisi.ad} işine dönüyor.`, `${kisi.ad} elini sallayıp sözü kesiyor.`]));
   }
