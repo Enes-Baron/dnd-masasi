@@ -46,6 +46,7 @@ Enes 28 Aralık'ta yeni sırayı onayladı. Numaralar aşağıdaki başlıkları
 **2. parça, masa ve görüntü**
 - [ ] M. Canlanan maket, yeni figür ve mekânlar, karşıdaki usta, elle atılan zar, 1 ve 20 gösterisi
 - [ ] 6. Yaşayan mekân (duraklar, kişiye özel sahne)
+- [ ] S. Ses ve müzik
 
 **3. parça, karakter**
 - [ ] 3. Uzmanlıklar
@@ -187,6 +188,16 @@ Aşağıdaki sayılar ve ayrıntılar benim tasarımım, denerken ayarlanabilir.
 - Serbest fikir engellenmez: tanınmayan eylem reddedilmez, zara gider.
 - Funnel ve Linux sunucu işi durdu, Enes "devam" deyince başlar.
 - GitHub'a yükleme yok, dosya indirmek için önce Enes'e sor.
+
+## S. Ses ve müzik
+
+Enes 28 Aralık: "sesler eksikse onu da ayarlayabiliriz." Bugün: `web/ses.js` 9 ortam ve zar, vuruş, büyü, hasar, şifa, savaş seslerini kodla üretir; müzik yok, hiçbiri kulakla dinlenip onaylanmadı.
+
+- Müzik: ACE-Step (`D:\ACE-Step\muzik.py`) ile sözsüz, kısık, döngüye uygun parçalar: sakin yol, yerleşim, gece, tekinsiz yer, dövüş. Sahne değişince yumuşak geçer, konuşmayı bastırmaz. Müzik ve efekt düzeyi ayrı ayarlanır.
+- Yeni olay sesleri: 1 (zarın çatlaması, masanın kararması), 20 (altın patlama, ağır çekim darbe), elle atılan zarın masaya çarpması, kapı, para, adım, söylenti duyulması, kalabalık uğultusu.
+- Yeni yer türleri ve hava (yağmur, rüzgâr, kum) ortam sesine yansır.
+- Dosyalar telefonda oyunu bekletmez, sonradan yüklenir. İlk dokunuştan önce ses çıkmaz.
+- Bitti: her ses sırayla çalınan bir dinleme sayfasından Enes'e dinletilir, beğenmediği değişir.
 
 ## Denenmemiş olanlar
 
