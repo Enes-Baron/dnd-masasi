@@ -35,6 +35,7 @@ export function karakterKur(f, id) {
     mana: sn.mana, azamiMana: sn.mana, altin: 15, esya: [...sn.esya], durum: [], tohum: metin(f.tohum, 20) || id,
     gorunus: metin(f.gorunus, 160), gecmis: metin(f.gecmis, 400), amac: metin(f.amac, 160), korku: metin(f.korku, 120),
     memleket: metin(f.memleket, 28), dost: metin(f.dost, 28), hasim: metin(f.hasim, 28), grup: metin(f.grup, 20), hakkinda: [],
+    etiketler: [...new Set((Array.isArray(f.etiketler) ? f.etiketler : []).slice(0, 3).map((e) => metin(e, 24)).filter((e) => e.length > 1))],
   };
 }
 export function seviyeKontrol(k) {

@@ -8,6 +8,8 @@ import { d, zarAt, ustalik, karakterKur, seviyeKontrol, esik } from './kurallar.
 import { istemKur, kuralliUsta, tavirSoz } from './usta.mjs';
 import { sor, jsonAyikla } from './yz.mjs';
 import { ekle } from './dil.mjs';
+import { bolgeler, komsuMu } from '../web/ortak/bolge.mjs';
+import { uzakMi, ilkBolge, yerEtkisi, zarDokumu, sonucOku, tuttuMu, bolgeOku } from './alan.mjs';
 import { niyetOku, hedefBul, sinirAsar, SINIR, hortlayan, cumleAt, tekrarMi, askida, katla, riskOku, iskenceMi } from './niyet.mjs';
 
 const kimlik = (n = 6) => randomBytes(n).toString('hex');
@@ -21,7 +23,8 @@ export class Masa {
     this.sor = soran;
     this.kayit = kayit; this.yay = yay; this.kaydet = kaydet; this.hiz = hiz; this.uzakVar = uzakVar;
     this.mesgul = false; this.kapali = false;
-    kayit.bekleyen ??= null;
+    kayit.bekleyen ??= null; kayit.isaretler ??= {};
+    this.sozler = [];                                      // usta konuşurken yazılanlar
   }
   static yeni(ayar = {}) {
     const kod = kimlik(5);
@@ -60,12 +63,13 @@ export class Masa {
 
   gorunum() {
     const k = this.kayit, y = this.yer(), hrt = [];
-    for (const [id, bil] of Object.entries(k.bilinen)) { const q = this.ozet(id); hrt.push({ id, x: q.x, y: q.y, ad: q.ad, tur: q.tur, biyom: q.zemin, bolge: q.bolge, gidildi: bil === 2, tehdit: q.tehdit }); }
+    if (k.savas) for (const x of [...k.oyuncular, ...y.dusmanlar]) this.bolge(x);
+    for (const [id, bil] of Object.entries(k.bilinen)) { const q = this.ozet(id); hrt.push({ id, x: q.x, y: q.y, ad: q.ad, tur: q.tur, biyom: q.zemin, bolge: q.bolge, gidildi: bil === 2, tehdit: q.tehdit, ...(k.isaretler[id] && { isaret: k.isaretler[id] }) }); }
     return {
-      kod: k.kod, gun: k.gun, saat: k.saat, mesgul: this.mesgul, usta: k.usta, oneriler: k.oneriler, savas: k.savas, bekleyen: k.bekleyen, harita: hrt, bilinenSinir: BILINEN,
-      yer: { id: y.id, x: y.x, y: y.y, ad: y.ad, tur: y.tur, turAd: YER_TURLERI[y.tur].ad, biyom: y.biyom, zemin: y.zemin, bolge: y.bolge, tehdit: y.tehdit, itibar: tavirSoz(y.itibar), notlar: y.notlar, nesneler: y.nesneler, dusmanlar: y.dusmanlar, oluler: this.oluler(y).filter((o) => o.tohum !== undefined && k.gun - o.gun <= 3).slice(-6).map(({ kisi, ...o }) => o), kisiler: y.kisiler.map((x) => ({ id: x.id, ad: x.ad, rol: x.rol, tohum: x.tohum, huy: x.hafiza.length ? x.huy : null, tavir: tavirSoz(this.tavirOf(x)), hafiza: x.hafiza.slice(-4) })) },
+      kod: k.kod, gun: k.gun, saat: k.saat, mesgul: this.mesgul, usta: k.usta, oneriler: k.oneriler, savas: k.savas, bekleyen: k.bekleyen, sozler: this.sozler.map(({ kim, metin }) => ({ kim, metin })), harita: hrt, bilinenSinir: BILINEN,
+      yer: { id: y.id, x: y.x, y: y.y, ad: y.ad, tur: y.tur, turAd: YER_TURLERI[y.tur].ad, biyom: y.biyom, zemin: y.zemin, bolge: y.bolge, tehdit: y.tehdit, itibar: tavirSoz(y.itibar), notlar: y.notlar, bolgeler: bolgeler(y), nesneler: y.nesneler, dusmanlar: y.dusmanlar, oluler: this.oluler(y).filter((o) => o.tohum !== undefined && k.gun - o.gun <= 3).slice(-6).map(({ kisi, ...o }) => o), kisiler: y.kisiler.map((x) => ({ id: x.id, ad: x.ad, rol: x.rol, tohum: x.tohum, huy: x.hafiza.length ? x.huy : null, tavir: tavirSoz(this.tavirOf(x)), hafiza: x.hafiza.slice(-4) })) },
       oyuncular: k.oyuncular.map(({ sahip, ...p }) => ({ ...p, esik: esik(p.seviye) })), haberler: this.duyulan(y).slice(-12).reverse(),
-      gruplar: k.gruplar.map((g) => { const s = GRUPLAR.find((q) => q.id === g.id); return { id: g.id, ad: s.ad, renk: s.renk, amac: s.amac, saat: g.saat, boy: s.boy, tavir: tavirSoz(g.tavir) }; }), gunluk: k.gunluk.slice(-80),
+      gruplar: k.gruplar.map((g) => { const s = GRUPLAR.find((q) => q.id === g.id); return { id: g.id, ad: s.ad, renk: s.renk, amac: s.amac, hedef: g.hedef, saat: g.saat, boy: s.boy, tavir: tavirSoz(g.tavir) }; }), gunluk: k.gunluk.slice(-80),
     };
   }
   duyur() { if (this.kapali) return; this.kaydet(this.kayit); this.yay({ t: 'durum' }); }
@@ -145,7 +149,7 @@ export class Masa {
   async kilitle(f) {
     if (this.mesgul) return { hata: 'Usta hâlâ konuşuyor, az bekle.' };
     this.mesgul = true;
-    try { return await f(); } catch (e) { console.error('masa hatası:', e); this.yaz('sistem', 'Bir şey ters gitti, elini yeniden oyna.'); return { hata: 'Bir şey ters gitti.' }; } finally { this.mesgul = false; this.duyur(); }
+    try { return await f(); } catch (e) { console.error('masa hatası:', e); this.yaz('sistem', 'Bir şey ters gitti, elini yeniden oyna.'); return { hata: 'Bir şey ters gitti.' }; } finally { this.mesgul = false; this.duyur(); this.sozleriOynat(); }
   }
   async ustayaSor(is) {
     const k = this.kayit, u = k.usta;
@@ -179,8 +183,8 @@ export class Masa {
     if (c.zar && !is.zar && is.oyuncu) {
       const b = NITELIKLER.some((n) => n[0] === c.zar.beceri) ? c.zar.beceri : 'cev';
       const kim = this.oyuncu(c.zar.kim)?.can > 0 ? c.zar.kim : is.oyuncu.id;
-      zar = { kim, beceri: b, zorluk: kis(c.zar.zorluk, 5, 25), neden: temiz(c.zar.neden, 80), eylem: is.eylem };
-      k.bekleyen = zar;
+      zar = { kim, beceri: b, zorluk: kis(c.zar.zorluk, 5, 25), neden: temiz(c.zar.neden, 80), eylem: is.digerleri?.find((q) => q.kim === kim)?.metin ?? is.eylem };
+      k.bekleyen = zar = zarDokumu(this.oyuncu(kim), zar);
     }
     if (!zar) for (const o of (Array.isArray(c.olaylar) ? c.olaylar : []).slice(-10)) { try { this.uygula(o, is.oyuncu); } catch (e) { console.error('olay atlandı:', o, e.message); } }
     k.oneriler = (Array.isArray(c.oneriler) ? c.oneriler : []).slice(0, 3).map((s) => temiz(s, 70)).filter(Boolean);
@@ -211,7 +215,8 @@ export class Masa {
     if (!k.savas) this.savasBaslat(p.id);
     const b = this.bilgi(x), acemi = n.buyu && (!sn.buyu.length || p.mana < 1);
     k.oneriler = [];
-    k.bekleyen = { kim: p.id, beceri: sn.ana, zorluk: kis((n.olum ? Math.min(22, b.zirh + 2 + Math.ceil(x.can / 8)) : b.zirh) + (acemi ? 3 : 0), 5, 25), neden: `${x.ad}: ${n.olum ? 'tek darbede bitirmek' : n.buyu ? 'büyüyü tutturmak' : 'vurmak'}`, eylem, vurus: { hedef: x.id, olum: n.olum, buyu: n.buyu } };
+    const yer = yerEtkisi(this.bolge(p), this.bolge(x), n.buyu || uzakMi(p));
+    k.bekleyen = zarDokumu(p, { kim: p.id, beceri: sn.ana, zorluk: kis(yer.zirh + (n.olum ? Math.min(22, b.zirh + 2 + Math.ceil(x.can / 8)) : b.zirh) + (acemi ? 3 : 0), 5, 25), neden: `${x.ad}: ${n.olum ? 'tek darbede bitirmek' : n.buyu ? 'büyüyü tutturmak' : 'vurmak'}`, eylem, vurus: { hedef: x.id, olum: n.olum, buyu: n.buyu } }, yer);
   }
   // İşkencenin bedeli zar tutsa da tutmasa da ödenir
   iskenceIsle(p, id) {
@@ -240,6 +245,7 @@ export class Masa {
       case 'dirilt': { if (!this.diriltme) break; const l = this.oluler(y), q = l.find((x) => x.id === o.kisi && x.kisi); if (!q) break; y.oluler = l.filter((x) => x !== q); y.notlar = y.notlar.filter((n) => n !== `${q.ad} burada öldü.`); q.kisi.hafiza.push(`Öldüm, ${kendi?.ad ?? 'biri'} beni geri getirdi`); y.kisiler.push(q.kisi); this.yaz('sistem', `${q.ad} yeniden nefes alıyor.`); break; }
       case 'kisi_cikar': if (kisi) y.kisiler = y.kisiler.filter((x) => x !== kisi); break;
       case 'dusman_ekle': { const q = yaratik(o.yaratik); if (!q) break; const r = tohumlu(kimlik(4)); for (let i = kis(o.sayi ?? 1, 1, 4); i > 0 && y.dusmanlar.length < 5; i--) { const n = dusmanUret(r, q); y.dusmanlar.push(n); if (k.savas) k.savas.sira.push({ tip: 'd', id: n.id, ini: 0 }); } break; }
+      case 'yuru': { const x = this.oyuncu(o.kim) ?? y.dusmanlar.find((q) => q.id === o.kim); if (x && k.savas && bolgeler(y).some((q) => q.id === o.bolge)) { this.bolge(x); k.savas.bolge[x.id] = o.bolge; } break; }
       case 'kisi_saldirir': if (kisi) { this.kisiDusman(kisi); this.savasBaslat(); } break;
       case 'savas': if (y.dusmanlar.length) this.savasBaslat(); break;
       case 'dusman_gider': y.dusmanlar = []; if (k.savas) this.savasBitir('Ortalık duruldu.'); break;
@@ -258,24 +264,69 @@ export class Masa {
   }
   tecrube(n) { for (const p of this.kayit.oyuncular) { p.tp += n; if (seviyeKontrol(p)) { this.yaz('sistem', `${p.ad} seviye atladı: ${p.seviye}!`); this.olay({ tur: 'seviye', kim: p.id }); } } }
 
+  // ---- söz sırası ----
+  sozSil(pid) { this.sozler = this.sozler.filter((q) => q.kim !== pid); this.duyur(); return {}; }
+  // Usta susunca bekleyen sözler: saldırı ve riskli iş tek başına, gerisi tek anlatıda oynanır
+  sozleriOynat() {
+    const k = this.kayit; if (!this.sozler.length || this.mesgul || k.bekleyen || this.kapali) return;
+    if (k.savas) { this.sozler = []; this.yaz('sistem', 'Dövüş çıktı, sırada bekleyen sözler havada kaldı.'); this.duyur(); return; }
+    const agir = (q) => { const n = niyetOku(q.metin); return n.saldiri || n.zayif || n.dirilt || iskenceMi(q.metin) || riskOku(q.metin) || sinirAsar(q.metin); };
+    this.sozler = this.sozler.filter((q) => this.oyuncu(q.kim)?.can > 0); const ilk = this.sozler.shift(); if (!ilk) return;
+    const yan = agir(ilk) ? [] : this.sozler.filter((q) => !agir(q)); this.sozler = this.sozler.filter((q) => !yan.includes(q));
+    const r = this.eylem(ilk.kim, ilk.metin, ilk.secili, yan.map((q) => ({ ...q, ad: this.oyuncu(q.kim).ad })));
+    if (r?.hata) { this.yaz('sistem', `${this.oyuncu(ilk.kim).ad}: ${r.hata}`); this.sozler.unshift(...yan); this.duyur(); this.sozleriOynat(); }
+  }
+  isaretle(pid, id, ham) {
+    const k = this.kayit, metin = temiz(ham, 40); if (!Object.hasOwn(k.bilinen, id)) return { hata: 'Orayı henüz bilmiyorsunuz.' };
+    if (metin) k.isaretler[id] = metin; else delete k.isaretler[id];
+    this.duyur(); return {};
+  }
+
+  // ---- dövüş bölgeleri ----
+  bolge(x) { const s = this.kayit.savas; if (!s) return null; s.bolge ??= {}; return (s.bolge[x.id] ??= ilkBolge(x)); }
+  yuru(pid, id, soz = '') {
+    const k = this.kayit, s = k.savas, p = this.oyuncu(pid), b = bolgeler(this.yer()).find((q) => q.id === id);
+    if (!s || !p || !b) return { hata: 'Oraya geçilmez.' };
+    if (this.mesgul) return { hata: 'Usta hâlâ konuşuyor, az bekle.' };
+    if (k.bekleyen) return { hata: 'Önce bekleyen zar atılsın.' };
+    if (this.sirada()?.id !== pid) return { hata: 'Sıra sende değil.' };
+    if (this.bolge(p) === id) return { hata: 'Zaten oradasın.' };
+    if (s.yurudu) return { hata: 'Bu tur zaten yer değiştirdin.' };
+    if (!komsuMu(this.bolge(p), id)) return { hata: `${b.ad} buradan uzak, önce ortaya ya da yükseğe geç.` };
+    s.bolge[pid] = id; s.yurudu = true; if (soz) this.yaz('oyuncu', soz, p.ad);
+    this.yaz('sistem', `${p.ad} yer değiştirdi: ${b.ad}.`); this.duyur(); return {};
+  }
+  // Yakın dövüşçü hedefin yanına kendiliğinden koşar; yetişemiyorsa sebebini döner
+  yanas(p, h, uzak) {
+    const s = this.kayit.savas, a = this.bolge(p), b = this.bolge(h); if (uzak || uzakMi(p) || a === b) return '';
+    if (s.yurudu) return `${h.ad} uzakta, ${p.ad} bu tur zaten yer değiştirdi. Uzaktan bir şey dene ya da savun.`;
+    if (!komsuMu(a, b)) return `${ekle(h.ad, 'e')} buradan yetişilmiyor, önce yaklaş.`;
+    s.bolge[p.id] = b; s.yurudu = true; this.duyur(); return '';
+  }
+
   // Serbest yazılan eylem
-  eylem(pid, ham, secili = '') {
+  eylem(pid, ham, secili = '', digerleri = []) {
     const p = this.oyuncu(pid), metin = temiz(ham, 400), k = this.kayit;
     if (!p || !metin) return { hata: 'Önce ne yaptığını yaz.' };
-    if (k.bekleyen) return { hata: 'Önce bekleyen zar atılsın.' };
+    if (k.bekleyen && !this.mesgul) return { hata: 'Önce bekleyen zar atılsın.' };
     if (p.can <= 0) return { hata: `${p.ad} yerde, kıpırdayamıyor.` };
     if (k.savas && this.sirada()?.id !== pid) return { hata: 'Sıra sende değil.' };
-    if (this.mesgul) return { hata: 'Usta hâlâ konuşuyor, az bekle.' };
+    if (this.mesgul) {                                      // sakin sahnede söz sıraya girer, dövüşte sıra beklenir
+      if (k.savas) return { hata: 'Usta hâlâ konuşuyor, az bekle.' };
+      this.sozler = [...this.sozler.filter((q) => q.kim !== pid), { kim: pid, metin, secili }]; this.duyur(); return {};
+    }
     if (sinirAsar(metin)) { this.yaz('oyuncu', metin, p.ad); this.sinirCek(); this.duyur(); return {}; }
     const savasta = !!k.savas, n = niyetOku(metin), h = this.hedefi(metin, secili), y = this.yer();
     if (n.saldiri && !h.hedef && !h.olu && y.kisiler.length > 1) return { hata: 'Kime? Adını yaz ya da önce figürüne tıkla.', metin };
+    const yol = savasta && !h.olu ? bolgeOku(metin, y) : null;
+    if (yol && !this.kayit.savas.yurudu && yol.bolge.id !== this.bolge(p)) { const r = this.yuru(pid, yol.bolge.id, metin); if (yol.yalniz && !n.saldiri) return r; if (r.hata) return { ...r, metin }; }
     const isk = !savasta && !h.olu && iskenceMi(metin);
     if (isk && !h.hedef && y.kisiler.length > 1) return { hata: 'Kime? Adını yaz ya da önce figürüne tıkla.', metin };
     return this.kilitle(async () => {
-      this.yaz('oyuncu', metin, p.ad); this.duyur();
-      if (isk && y.kisiler.includes(h.hedef)) { k.oneriler = []; k.bekleyen = { kim: p.id, ...riskOku(metin), zorluk: h.hedef.huy === 'korkak' ? 10 : 14, neden: `${h.hedef.ad}: çözülüp konuşacak mı`, eylem: metin, iskence: h.hedef.id }; return; }
-      if (h.hedef && (n.saldiri || (n.zayif && (h.adiyla || savasta)))) { this.vurusKur(p, h.hedef, metin); return; }
-      const s = await this.ustayaSor({ oyuncu: p, eylem: metin, hedef: secili, metin: `${p.ad} (${p.id}) şunu yapıyor: <<<${metin}>>>${k.savas ? '\nDövüş sürüyor, bu onun tek hamlesi. Zarar vermeye çalışıyorsa karar "saldiri".' : ''}${h.olu ? `\n${h.olu.ad} ÖLÜ. Eylem cesedine yöneliyor, ceset kıpırdamaz ve cevap vermez.` : ''}` });
+      this.yaz('oyuncu', metin, p.ad); for (const q of digerleri) this.yaz('oyuncu', q.metin, q.ad); this.duyur();
+      if (isk && y.kisiler.includes(h.hedef)) { k.oneriler = []; k.bekleyen = zarDokumu(p, { kim: p.id, ...riskOku(metin), zorluk: h.hedef.huy === 'korkak' ? 10 : 14, neden: `${h.hedef.ad}: çözülüp konuşacak mı`, eylem: metin, iskence: h.hedef.id }); return; }
+      if (h.hedef && (n.saldiri || (n.zayif && (h.adiyla || savasta)))) { const u = savasta && this.yanas(p, h.hedef, n.buyu); if (u) { this.yaz('sistem', u); return; } this.vurusKur(p, h.hedef, metin); return; }
+      const s = await this.ustayaSor({ oyuncu: p, eylem: metin, hedef: secili, digerleri, metin: `${p.ad} (${p.id}) şunu yapıyor: <<<${metin}>>>${k.savas ? '\nDövüş sürüyor, bu onun tek hamlesi. Zarar vermeye çalışıyorsa karar "saldiri".' : ''}${h.olu ? `\n${h.olu.ad} ÖLÜ. Eylem cesedine yöneliyor, ceset kıpırdamaz ve cevap vermez.` : ''}${digerleri.length ? `\nAynı anda: ${digerleri.map((q) => `${q.ad} (${q.kim}): <<<${q.metin}>>>`).join(' ')} Hepsini tek anlatıda karşıla.` : ''}` });
       if (!s.zar && !s.sinir) { if (savasta && k.savas && this.sirada()?.id === pid) await this.sonraki(); else if (!k.savas) this.zaman(.25); }
     });
   }
@@ -284,21 +335,20 @@ export class Masa {
     if (!b || b.kim !== pid || !p) return { hata: 'Bekleyen zar yok.' };
     const savasta = !!k.savas;
     return this.kilitle(async () => {
-      const dogal = d(20), sn = sinif(p.sinif), ek = mod(p.nitelik[b.beceri]) + (sn.ana === b.beceri ? ustalik(p.seviye) : 1), toplam = dogal + ek;
-      const basari = dogal === 20 || (dogal !== 1 && toplam >= b.zorluk);
+      const { ekler, ek } = b.ekler ? b : zarDokumu(p, b), dogal = d(20), toplam = dogal + ek, sonuc = sonucOku(dogal, toplam, b.zorluk, !b.vurus), basari = tuttuMu(sonuc);
       k.bekleyen = null;
-      this.olay({ tur: 'zar', kim: p.id, yuz: 20, zarlar: [dogal], ek, toplam, hedef: b.zorluk, basari, etiket: b.neden });
+      this.olay({ tur: 'zar', kim: p.id, yuz: 20, zarlar: [dogal], ek, ekler, toplam, hedef: b.zorluk, basari, sonuc, etiket: b.neden });
       await this.sure(2600);
       const ad = NITELIKLER.find((n) => n[0] === b.beceri)[1];
-      this.yaz('zar', `${ad}: ${dogal} ${ek < 0 ? '-' : '+'} ${Math.abs(ek)} = ${toplam}, gereken ${b.zorluk}. ${dogal === 20 ? 'Kusursuz!' : dogal === 1 ? 'Felaket.' : basari ? 'Oldu.' : 'Olmadı.'}`, p.ad); this.duyur();
+      this.yaz('zar', `${ad}: ${dogal} ${ek < 0 ? '-' : '+'} ${Math.abs(ek)} = ${toplam}, gereken ${b.zorluk}. ${{ kusursuz: 'Kusursuz!', felaket: 'Felaket.', basari: 'Oldu.', bedelli: 'Oldu ama bedeli var.', basarisiz: 'Olmadı.' }[sonuc]}`, p.ad); this.duyur();
       if (b.vurus) {
         const s = await this.vurusCoz(p, b, { dogal, toplam, basari }); this.duyur();
-        await this.ustayaSor({ oyuncu: p, eylem: b.eylem, kesin: s, zar: { dogal, toplam, basari }, yeniOlu: s.yeniOlu, metin: `${p.ad} (${p.id}) şunu yaptı: <<<${b.eylem}>>>\n${s.metin}` });
+        await this.ustayaSor({ oyuncu: p, eylem: b.eylem, kesin: s, sonuc, zar: { dogal, toplam, basari, sonuc }, yeniOlu: s.yeniOlu, metin: `${p.ad} (${p.id}) şunu yaptı: <<<${b.eylem}>>>\n${s.metin}` });
         if (k.savas) await this.sonraki(); return;
       }
       this.diriltme = basari && niyetOku(b.eylem).dirilt;
       const kurban = b.iskence && this.iskenceIsle(p, b.iskence);
-      await this.ustayaSor({ oyuncu: p, eylem: b.eylem, zar: { dogal, toplam, basari }, dirilt: this.diriltme, kurban, metin: `${p.ad} (${p.id}) şunu yapmıştı: <<<${b.eylem}>>>\nZAR SONUCU (${ad}, ${b.neden}): ${dogal === 20 ? 'KUSURSUZ BAŞARI' : dogal === 1 ? 'FELAKET' : basari ? (toplam - b.zorluk >= 5 ? 'RAHAT BAŞARI' : 'KIL PAYI BAŞARI') : (b.zorluk - toplam >= 5 ? 'AÇIK BAŞARISIZLIK' : 'KIL PAYI BAŞARISIZLIK')}. Sonucu anlat ve olayları yaz.${this.diriltme ? ' Diriltme tuttu: "dirilt" olayını yaz.' : ''}${kurban ? ` İşkence gerçekten oldu, ${kurban.ad} (${kurban.id}) bunu yaşadı. ${basari ? 'Çözüldü ve konuştu; ne bildiyse "sir" olarak yaz. Kıl payı başarıda söylediğinin bir kısmı yalan olabilir.' : 'Konuşmadı; kurtulup saldırabilir ("kisi_saldirir"), bayılabilir ya da yanlış bilgi verebilir.'} Kurbanın ve görenlerin tavrı ile haber işlendi, onları yeniden yazma.` : ''}` });
+      await this.ustayaSor({ oyuncu: p, eylem: b.eylem, sonuc, zar: { dogal, toplam, basari, sonuc }, dirilt: this.diriltme, kurban, metin: `${p.ad} (${p.id}) şunu yapmıştı: <<<${b.eylem}>>>\nZAR SONUCU (${ad}, ${b.neden}): ${dogal === 20 ? 'KUSURSUZ BAŞARI' : dogal === 1 ? 'FELAKET' : sonuc === 'bedelli' ? 'BAŞARDI AMA BEDELİ VAR: istediği oldu, karşılığında hemen somut bir bedel ödedi' : basari ? 'BAŞARI' : 'BAŞARISIZLIK: olmadı, ama durum değişti ve başka bir yol açıldı'}. Sonucu anlat ve olayları yaz.${this.diriltme ? ' Diriltme tuttu: "dirilt" olayını yaz.' : ''}${kurban ? ` İşkence gerçekten oldu, ${kurban.ad} (${kurban.id}) bunu yaşadı. ${basari ? 'Çözüldü ve konuştu; ne bildiyse "sir" olarak yaz. Bedelli başarıda söylediğinin bir kısmı yalan olabilir.' : 'Konuşmadı; kurtulup saldırabilir ("kisi_saldirir"), bayılabilir ya da yanlış bilgi verebilir.'} Kurbanın ve görenlerin tavrı ile haber işlendi, onları yeniden yazma.` : ''}` });
       this.diriltme = false;
       if (savasta && k.savas && this.sirada()?.id === pid) await this.sonraki(); else if (!k.savas) this.zaman(.25);
     });
@@ -356,7 +406,7 @@ export class Masa {
     const sira = [...k.oyuncular.filter((p) => p.can > 0).map((p) => ({ tip: 'o', id: p.id, ini: d(20) + mod(p.nitelik.cev) })), ...y.dusmanlar.map((n) => ({ tip: 'd', id: n.id, ini: d(20) + 1 }))].sort((a, b) => b.ini - a.ini);
     if (!sira.some((s) => s.tip === 'o')) return;
     const bas = sira.findIndex((s) => s.id === ilk); if (bas > 0) sira.unshift(...sira.splice(bas, 1));
-    k.savas = { sira, i: 0, tur: 1 }; k.oneriler = [];
+    k.savas = { sira, i: 0, tur: 1, bolge: {}, yurudu: false }; k.oneriler = [];
     this.yaz('sistem', 'Dövüş başladı.'); this.olay({ tur: 'savas' });
     if (sira[0].tip === 'd') setTimeout(() => this.dusmanSirasi(), 1500 * this.hiz);
   }
@@ -386,14 +436,16 @@ export class Masa {
     if (h.tip === 'buyu') { if (!b || !sinif(p.sinif).buyu.includes(h.buyu)) return { hata: 'Bu büyüyü bilmiyorsun.' }; if (p.mana < b.bedel) return { hata: 'Büyü gücün bitti, dinlenmen lazım.' }; }
     if (h.tip === 'iksir' && !p.esya.includes('Şifa iksiri')) return { hata: 'İksirin kalmadı.' };
     if (!['saldir', 'buyu', 'iksir', 'savun', 'kac'].includes(h.tip)) return { hata: 'Böyle bir hamle yok.' };
+    if (h.tip === 'saldir') { const u = this.yanas(p, hedef, false); if (u) return { hata: u }; }
+    const yer = yerEtkisi(this.bolge(p), this.bolge(hedef), h.tip === 'buyu' || uzakMi(p));
     return this.kilitle(async () => {
       const sn = sinif(p.sinif), us = ustalik(p.seviye), am = mod(p.nitelik[sn.ana]);
-      if (h.tip === 'saldir') await this.vurus(p, hedef, am + us, `${sn.silah[1]}+${Math.max(0, am) + Math.floor(p.seviye / 2)}`, this.bilgi(hedef).zirh, sn.silah[0]);
+      if (h.tip === 'saldir') await this.vurus(p, hedef, am + us, `${sn.silah[1]}+${Math.max(0, am) + Math.floor(p.seviye / 2)}`, this.bilgi(hedef).zirh, sn.silah[0], undefined, yer);
       else if (h.tip === 'buyu') {
         p.mana -= b.bedel;
         if (b.tur === 'sifa') { const z = zarAt(b.zar); this.olay({ tur: 'buyu', kim: p.id, kime: [dost.id], renk: b.renk, ad: b.ad }); await this.sure(900); this.yaz('sistem', `${p.ad}: ${b.ad}.`); this.iyilestir(dost, z.toplam + Math.max(0, am)); }
-        else if (b.tur === 'alan') { const z = zarAt(`${2 + Math.floor(p.seviye / 3)}d6`); this.olay({ tur: 'buyu', kim: p.id, kime: y.dusmanlar.map((n) => n.id), renk: b.renk, ad: b.ad }); await this.sure(1000); this.yaz('sistem', `${p.ad}: ${b.ad}, herkese ${z.toplam}.`); for (const n of [...y.dusmanlar]) this.yarala(n, z.toplam, p); }
-        else await this.vurus(p, hedef, am + us, `${b.zar}+${Math.max(0, am)}`, h.buyu === 'avci' ? 0 : this.bilgi(hedef).zirh, b.ad, b.renk);
+        else if (b.tur === 'alan') { const yakin = y.dusmanlar.filter((n) => this.bolge(n) === this.bolge(hedef)), z = zarAt(`${2 + Math.floor(p.seviye / 3)}d6`); this.olay({ tur: 'buyu', kim: p.id, kime: yakin.map((n) => n.id), renk: b.renk, ad: b.ad }); await this.sure(1000); this.yaz('sistem', `${p.ad}: ${b.ad}, oradaki herkese ${z.toplam}.`); for (const n of yakin) this.yarala(n, z.toplam, p); }
+        else await this.vurus(p, hedef, am + us, `${b.zar}+${Math.max(0, am)}`, h.buyu === 'avci' ? 0 : this.bilgi(hedef).zirh, b.ad, b.renk, yer);
       } else if (h.tip === 'iksir') { p.esya.splice(p.esya.indexOf('Şifa iksiri'), 1); this.yaz('sistem', `${p.ad} iksiri ${dost === p ? 'dikti' : ekle(dost.ad, 'e') + ' içirdi'}.`); this.iyilestir(dost, zarAt('2d6+2').toplam); }
       else if (h.tip === 'savun') { p.durum = p.durum.filter((q) => q.ad !== 'savunma'); p.durum.push({ ad: 'savunma', tur: 1 }); this.yaz('sistem', `${p.ad} savunmaya geçti.`); }
       else if (h.tip === 'kac') {
@@ -404,9 +456,11 @@ export class Masa {
       await this.sonraki();
     });
   }
-  async vurus(p, h, isabet, hasar, zirh, ad, renk) {
+  async vurus(p, h, isabet, hasar, zirh, ad, renk, yer = { ek: 0, zirh: 0 }) {
+    const sn = sinif(p.sinif), ekler = [{ ad: NITELIKLER.find((n) => n[0] === sn.ana)[1], deger: mod(p.nitelik[sn.ana]) }, { ad: 'Ustalık', deger: ustalik(p.seviye) }, ...(yer.ek ? [{ ad: yer.ad, deger: yer.ek }] : [])];
+    isabet += yer.ek; if (zirh) zirh += yer.zirh;
     const z = d(20), t = z + isabet, tuttu = z === 20 || (z !== 1 && t >= zirh);
-    this.olay({ tur: 'zar', kim: p.id, yuz: 20, zarlar: [z], ek: isabet, toplam: t, hedef: zirh, basari: tuttu, etiket: `${ad}: ${h.ad}` }); await this.sure(2400);
+    this.olay({ tur: 'zar', kim: p.id, yuz: 20, zarlar: [z], ek: isabet, ekler, toplam: t, hedef: zirh, basari: tuttu, sonuc: z === 20 ? 'kusursuz' : z === 1 ? 'felaket' : tuttu ? 'basari' : 'basarisiz', etiket: `${ad}: ${h.ad}` }); await this.sure(2400);
     this.olay({ tur: 'vurus', kimden: p.id, kime: h.id, tuttu, renk }); await this.sure(450);
     if (!tuttu) { this.yaz('zar', `${ad}: ${t}, gereken ${zirh}. Iskaladı.`, p.ad); return; }
     const a = zarAt(hasar), n = a.toplam + (z === 20 ? zarAt(hasar.split('+')[0]).toplam : 0);
@@ -427,7 +481,7 @@ export class Masa {
     }
     return false;
   }
-  ilerle() { const s = this.kayit.savas; for (let n = 0; n < s.sira.length + 1; n++) { s.i++; if (s.i >= s.sira.length) { s.i = 0; s.tur++; } const q = s.sira[s.i]; if (q.tip === 'd' || this.oyuncu(q.id)?.can > 0) break; } this.turBasi(); }
+  ilerle() { const s = this.kayit.savas; s.yurudu = false; for (let n = 0; n < s.sira.length + 1; n++) { s.i++; if (s.i >= s.sira.length) { s.i = 0; s.tur++; } const q = s.sira[s.i]; if (q.tip === 'd' || this.oyuncu(q.id)?.can > 0) break; } this.turBasi(); }
   turBasi() {
     const q = this.sirada(), p = q?.tip === 'o' && this.oyuncu(q.id); if (!p) return;
     p.durum = p.durum.filter((s) => s.ad !== 'savunma');
@@ -442,7 +496,11 @@ export class Masa {
         const b = this.bilgi(n), ayakta = k.oyuncular.filter((p) => p.can > 0); if (!ayakta.length) { this.bittiMi(); return; }
         await this.sure(700);
         if (b.ek?.oz === 'iyiles' && n.can < n.azami) n.can = Math.min(n.azami, n.can + 3);
-        const h = ayakta[d(ayakta.length) - 1], z = d(20), zirh = h.zirh + (h.durum.some((q) => q.ad === 'savunma') ? 4 : 0), tuttu = z === 20 || (z !== 1 && z + b.isabet >= zirh);
+        // Önce yanındakine, yoksa yetişebildiğine vurur; kimseye yetişemezse yaklaşır
+        const uzak = uzakMi(n), ben = this.bolge(n), dip = ayakta.filter((p) => this.bolge(p) === ben), yet = ayakta.filter((p) => uzak || komsuMu(ben, this.bolge(p))), l = !uzak && dip.length ? dip : yet;
+        if (!l.length) { k.savas.bolge[n.id] = 'orta'; this.yaz('sistem', `${n.ad} yaklaşıyor.`); this.duyur(); await this.sure(700); this.ilerle(); this.duyur(); continue; }
+        const h = l[d(l.length) - 1]; if (!uzak && this.bolge(h) !== ben) { k.savas.bolge[n.id] = this.bolge(h); this.duyur(); await this.sure(600); }
+        const yer = yerEtkisi(this.bolge(n), this.bolge(h), uzak), z = d(20), zirh = h.zirh + yer.zirh - yer.ek + (h.durum.some((q) => q.ad === 'savunma') ? 4 : 0), tuttu = z === 20 || (z !== 1 && z + b.isabet >= zirh);
         this.olay({ tur: 'vurus', kimden: n.id, kime: h.id, tuttu }); await this.sure(500);
         if (tuttu) {
           const v = zarAt(b.hasar).toplam + (z === 20 ? zarAt(b.hasar.split('+')[0]).toplam : 0);

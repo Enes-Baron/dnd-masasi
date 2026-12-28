@@ -117,6 +117,9 @@ async function isle(s, o) {
   if (o.t === 'eylem') return m.eylem(o.pid, o.metin, typeof o.hedef === 'string' ? o.hedef : '');
   if (o.t === 'zar') return m.zar(o.pid);
   if (o.t === 'git') return m.git(o.pid, String(o.yer));
+  if (o.t === 'yuru') return m.yuru(o.pid, String(o.bolge));
+  if (o.t === 'sozsil') return m.sozSil(o.pid);
+  if (o.t === 'isaret') return m.isaretle(o.pid, String(o.yer), o.metin);
   if (o.t === 'dinlen') return m.dinlen(o.pid);
   if (o.t === 'hamle') return m.hamle(o.pid, { tip: String(o.tip), hedef: String(o.hedef), buyu: Object.hasOwn(o, 'buyu') ? String(o.buyu) : '' });
 }
