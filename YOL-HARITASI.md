@@ -40,8 +40,8 @@ Baron'un çıkardığı, Enes'e ait olmayan ayrıntılar:
 Enes 28 Aralık'ta yeni sırayı onayladı. Numaralar aşağıdaki başlıkları gösterir.
 
 **1. parça, yaşayan dünya**
-- [ ] 2. Rastgele başlangıç ve dünya
-- [ ] 2b. Hazır parçalardan kurulan kasaba, söylenti, hatırlayan ve laf atan halk, kısa anlatım (`SOZLESME.md`, "Yaşayan dünya")
+- [x] 2. Rastgele başlangıç ve dünya (`32268a0`, 28 Aralık)
+- [x] 2b. Hazır parçalardan kurulan kasaba, söylenti, hatırlayan ve laf atan halk, kısa anlatım (`SOZLESME.md`, "Yaşayan dünya") (`32268a0`, 28 Aralık; Codex ustayla denendi, Claude ustayla ve gerçek telefonda denenmedi)
 
 **2. parça, masa ve görüntü**
 - [ ] M. Canlanan maket, yeni figür ve mekânlar, karşıdaki usta, elle atılan zar, 1 ve 20 gösterisi
@@ -187,7 +187,7 @@ Aşağıdaki sayılar ve ayrıntılar benim tasarımım, denerken ayarlanabilir.
 - `sinirAsar` ve `SINIR` davranışı aynı kalır. İşkence yazıyla, zarla ve bedeliyle oynanır.
 - Serbest fikir engellenmez: tanınmayan eylem reddedilmez, zara gider.
 - Funnel ve Linux sunucu işi durdu, Enes "devam" deyince başlar.
-- GitHub'a yükleme yok, dosya indirmek için önce Enes'e sor.
+- GitHub deposu gizli (`Enes-Baron/dnd-masasi`), commit'ler oraya gider; herkese açmak ve dosya indirmek için önce Enes'e sor.
 
 ## S. Ses ve müzik
 
