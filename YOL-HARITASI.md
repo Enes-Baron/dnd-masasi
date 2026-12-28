@@ -114,7 +114,7 @@ Aşağıdaki sayılar ve ayrıntılar benim tasarımım, denerken ayarlanabilir.
 - Tohumdan rastgele: bölge, yer türü, saat, hava ve durum (kervanda, zindanda, kazadan sonra, düğünde gibi). Tanışıklığı durum söyler.
 - Başlangıç koordinatı 0,0 kalır, orada ne olduğu tohumdan çıkar; durum kayda `basla` olarak yazılır, tehdit oradan ölçülür. Bayılınca son güvenli yere dönülür.
 - Sabit hancı, sabit bölge ve Son Ocak göndermeleri kalkar. Kareler gezildikçe üretilir, sınır çok uzak.
-- Yeni kurallar **`surum` 3** masalarda çalışır, sürüm 1 ve 2 kayıtlar eskisi gibi açılır.
+- Yeni kurallar **`surum` 3** masalarda çalışır, sürüm 1 ve 2 kayıtlar eskisi gibi açılır. Tek istisna zar seçimi (`isBelirle`): her sürümde aynıdır.
 
 **Bitti sayılır:** 20 tohumda başlangıç yeri ve durumu belirgin farklı, iki eski kayıt bozulmadan açılıyor.
 

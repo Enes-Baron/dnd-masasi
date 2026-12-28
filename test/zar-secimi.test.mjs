@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isBelirle } from '../oyun/tur.mjs';
+import { Masa } from '../oyun/masa.mjs';
 
 const SANS = null;
 // [cümle, beklenen nitelik (SANS: şans zarı), zorluk]
@@ -22,21 +23,27 @@ const TABLO = [
   ['sandığı zorla aç', 'guc', 13], ['kapıyı tekmele', 'guc', 13], ['kapıyı omuzla', 'guc', 13], ['kapıyı zorla it', 'guc', 13], ['rüstemi döv', 'guc', 13], ['adamı dövücem', 'guc', 13], ['sandığı kircam', 'guc', 13],
   ['ağaca çık', 'cev', 12], ['çatıya çık', 'cev', 12], ['duvara çıkalım', 'cev', 12], ['domuza taş at', 'cev', 12], ['kurda ok at', 'cev', 12], ['domuzlardan kaç', 'cev', 12], ['buradan kaçalım', 'cev', 12], ['domuz avla', 'cev', 12], ['domuzları kovala', 'cev', 12], ['kurt avlayalım', 'cev', 12],
   ['rüstemin kesesini al', 'cev', 14], ['cebinden parayı al', 'cev', 14], ['muhafızın anahtarını al', 'cev', 14], ['tüccarın cüzdanını al', 'cev', 14],
+  ['Atlıların kim olduğunu sor.', SANS], ['uyanır', SANS], ['kamp hazırlığına başlar', SANS], ['kamp kurar', SANS], ['gideceği yöne yönelir bir kaç adım atar', SANS], ['bir adım daha atar', SANS], ['selamın aleyküm ağalar', SANS], ['yürümeye başlar', SANS],
+  ['çevrede iz aramaya başlar', 'bil', 11], ['Duman kokusunun kaynağını aramaya başlar', 'bil', 11], ['duvara tırmanmaya başlar', 'cev', 12], ['kapıyı kırmaya başlar', 'guc', 13],
   ['hesabı kontrol et', 'bil', 11], ['yükü kontrol edelim', 'bil', 11],
 ];
 
-test('yaşayan dünyada zar seçimi (düz ve kıvrık kesme)', () => {
+test('zar seçimi (düz ve kıvrık kesme)', () => {
   assert.ok(TABLO.length >= 40);
   for (const [cumle, beceri, zorluk] of TABLO) for (const eylem of [cumle, cumle.replaceAll("'", '’'), cumle.replaceAll('’', "'")]) {
-    const i = isBelirle({ eylem }, true, true);
+    const i = isBelirle({ eylem }, true);
     if (beceri === SANS) assert.equal(i.yuz, 10, `${eylem}: ${i.beceri} ${i.zorluk}`);
     else assert.deepEqual([i.yuz, i.beceri, i.zorluk], [20, beceri, zorluk], eylem);
   }
 });
 
-test('eski sürümlerin zar seçimi aynı: emir kipi Çeviklik 13 ister', () => {
-  for (const eylem of ["Rüstem'e borcunu sor", 'Kapıyı kır', 'Kilimi dokumak']) {
-    const i = isBelirle({ eylem }, true);
-    assert.deepEqual([i.is, i.beceri, i.zorluk], ['genel', 'cev', 13], eylem);
+test('zar seçimi kayıt sürümüne bakmaz: eski masa da her işe Çeviklik istemez', () => {
+  for (const surum of [1, 2, 3]) {
+    const m = new Masa({ ...Masa.yeni({ tohum: 'zar' }), surum }, { hiz: 0 });
+    assert.equal(m.isNe({ eylem: 'Atlıların kim olduğunu sor.' }, true).yuz, 10, `sürüm ${surum}`);
+    assert.equal(m.isNe({ eylem: 'uyanır' }, true).yuz, 10, `sürüm ${surum}`);
+    assert.equal(m.isNe({ eylem: 'Kapıyı kır' }, true).beceri, 'guc', `sürüm ${surum}`);
+    assert.equal(m.isNe({ eylem: 'çevrede iz aramaya başlar' }, true).beceri, 'bil', `sürüm ${surum}`);
+    assert.equal(m.isNe({ eylem: 'Duvara tırman' }, true).beceri, 'cev', `sürüm ${surum}`);
   }
 });

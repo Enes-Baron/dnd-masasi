@@ -14,7 +14,7 @@ Sunucudan gelen `durum.d` alanları. Alan yoksa (eski kayıt) ekran çökmez.
 Ekrandan giden yeni iletiler (hepsinde `pid`): `{t:'yuru', bolge}` dövüşte, turda bir kez, hamle yazmadan önce · `{t:'yaz', soz, eylem, once, hedef, tip?, buyu?}` bu turun hamlesi · `{t:'pas'}` · `{t:'vazgec'}` zar atılmadan hamleyi geri alır · `{t:'onsuz', kim:<oyuncu id>}` yerdeki ya da bağlantısı kopmuş olanı beklemeden sürer; bağlı mı sunucu bakar, sahibi dönünce yeniden beklenir · usta konuşurken `yaz` reddedilir · `{t:'isaret', yer:<yer id>, metin}` boş metin siler, en çok 40 harf.
 
 # Yaşayan dünya (kayıt sürümü 3)
-Yeni masalar `surum: 3` ile açılır. Sürüm 1 ve 2 kayıtların dünyası, adları, kişileri ve davranışı değişmez; aşağıdaki alanlar onlarda yoktur ve yokken hiçbir şey çökmez.
+Yeni masalar `surum: 3` ile açılır. Sürüm 1 ve 2 kayıtların dünyası, adları, kişileri ve davranışı değişmez; aşağıdaki alanlar onlarda yoktur ve yokken hiçbir şey çökmez. Tek istisna zar seçimi (`isBelirle`): her sürümde aynıdır.
 
 **Başlangıç.** Koordinat yine `0,0`'dır, tehdit ve grup uzaklığı oradan ölçülür. Ama oranın türü, doğası, adı, saat, hava ve durum tohumdan çıkar. `kayit.basla = {durum, metin, tanisik:true|false, saat, hava}`. `kayit.guvenli = <yer id>`: düşmansız son yerleşim ya da başlangıç; bayılınca oraya dönülür. "Son Ocak", "Müzeyyen" ve hep akşam açılış sürüm 3'te hiç geçmez.
 

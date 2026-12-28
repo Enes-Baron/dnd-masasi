@@ -582,9 +582,9 @@ export class Masa {
   isNe(h, muhatap) {
     if (!yasarMi(this.kayit)) return isBelirle(h, muhatap);
     if (h.eylem && PARASIZ.test(katla(h.eylem)) && !riskOku(h.eylem)) return { yuz: 20, is: 'gizli', beceri: 'cev', zorluk: 14, neden: 'Eli yakalanmadan iş görecek mi', kaynak: 'eylem' };
-    const eylem = niyetMetni(this, h.eylem), soz = niyetMetni(this, h.soz), i = isBelirle({ eylem, soz }, muhatap, true);
+    const eylem = niyetMetni(this, h.eylem), soz = niyetMetni(this, h.soz), i = isBelirle({ eylem, soz }, muhatap);
     if (!(h.eylem && alisveris(this, h.eylem)) && !(h.soz && alisveris(this, h.soz))) return i;
-    return i.is === 'genel' ? isBelirle({ soz }, muhatap, true) : i;       // "kaça, bir tane ver" gibi laflar beceri istemez
+    return i.is === 'genel' ? isBelirle({ soz }, muhatap) : i;       // "kaça, bir tane ver" gibi laflar beceri istemez
   }
   isZari(p, h, hb) {
     const y = this.yer(), i = this.isNe(h, y.kisiler.length + y.dusmanlar.length > 0), metin = i.kaynak === 'soz' ? h.soz : h.eylem, x = hb.hedef ?? this.hedefi(h.soz, h.hedef).hedef;
