@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 
-const PORT = 4899, kls = mkdtempSync(join(tmpdir(), 'dnd-test-')), kok = `http://localhost:${PORT}`;
+const PORT = 20000 + (process.pid % 20000), kls = mkdtempSync(join(tmpdir(), 'dnd-test-')), kok = `http://localhost:${PORT}`;
 let c; const S = (n) => String(n).repeat(32);
 const iste = (yol, { basliklar = {}, metod = 'GET', govde } = {}) => new Promise((t, h) => { const r = request({ host: '127.0.0.1', port: PORT, path: yol, method: metod, headers: { host: `localhost:${PORT}`, ...basliklar } }, (y) => { let s = ''; y.on('data', (b) => (s += b)); y.on('end', () => t({ kod: y.statusCode, s })); }); r.on('error', h); r.end(govde); });
 const gir = (kod, sahip, ev, basliklar = {}) => new Promise((t, h) => { const w = new WebSocket(`ws://localhost:${PORT}/`, { headers: { origin: kok, ...basliklar } }); w.gelen = []; w.on('message', (m) => { const o = JSON.parse(m); w.gelen.push(o); if (o.t === 'durum') w.son = o; }); w.on('open', () => { w.send(JSON.stringify({ t: 'gir', kod, sahip, ev })); t(w); }); w.on('error', h); });
@@ -17,7 +17,7 @@ const form = (ad) => ({ ad, irk: 'elf', sinif: 'buyucu', nitelik: { guc: 8, cev:
 
 test('sunucu', async (t) => {
   c = spawn(process.execPath, ['sunucu.mjs'], { env: { ...process.env, PORT, DND_KAYIT: kls, DND_HIZ: '0' }, stdio: ['ignore', 'pipe', 'inherit'] });
-  await new Promise((r) => c.stdout.once('data', r));
+  await new Promise((r, h) => { c.stdout.once('data', r); c.once('exit', () => h(new Error('sunucu açılmadı'))); });
   let masa;
   await t.test('gizli dosyalar dışarı çıkmaz', async () => {
     for (const y of ['/../package.json', '/%2e%2e/oyun/yz.mjs', '/m/three/../../package.json', '/..%5c..%5cpackage.json', '/kayit/x.json', '/m/three/%2e%2e/%2e%2e/sunucu.mjs']) assert.equal((await iste(y)).kod, 404, y);
