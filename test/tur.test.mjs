@@ -85,7 +85,7 @@ test('hedefi düşen hamle başka düşmana döner, yoksa boşa gider', async ()
 });
 test('tur içinde yıkılan oynayamaz', async () => {
   const { m, id } = kur(2), [d] = dusman(m, id[0]); dovus(m);
-  await m.hamle(id[0], { tip: 'saldir' }); await at(m, id[0], 19); m.oyuncu(id[0]).can = 0; await m.hamle(id[1], { tip: 'savun' });
+  await m.hamle(id[0], { tip: 'saldir' }); await at(m, id[0], 19); m.oyuncu(id[0]).can = 0; zarSabit(15); await m.hamle(id[1], { tip: 'savun' }); zarKaynagi(); // düşman 1 atıp kendini yaralamasın
   assert.match(metinler(m), /Bora yere yığıldığı için/); assert.equal(d.can, d.azami);
   m.oyuncu(id[0]).can = 0; assert.ok((await m.hamle(id[0], { tip: 'savun' })).hata);
 });

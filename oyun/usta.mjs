@@ -79,17 +79,23 @@ export function kendiliginden(m, is) {
   const y = m.yer(), r = tohumlu(`${k.tohum}|olay|${o.kez}|${y.id}`), kisi = y.kisiler.length ? r.sec(y.kisiler) : null;
   const yakin = [...k.gruplar].sort((a, b) => uzaklik(GRUPLAR.find((g) => g.id === a.id), y) - uzaklik(GRUPLAR.find((g) => g.id === b.id), y))[0];
   const grup = GRUPLAR.find((g) => g.id === yakin.id).ad;
-  return (o.soz = r.sec(kisi ? [
+  return (o.soz = kisi ? sec(m, 'olay-kisi', [
     `${kisi.ad} telaşla yanınıza sokuluyor, anlatacak bir şeyi var.`,
     `Dışarıdan bağrışma geliyor, ${kisi.ad} kapıya doğru fırlıyor.`,
     `${grup} adına konuşan bir ulak gelip herkesi süzüyor.`,
     `${kisi.ad} ile bir yabancı arasında ödenmemiş bir borç yüzünden tartışma patlıyor.`,
-  ] : [
+  ]) : sec(m, 'olay-bos', [
     `Uzaktan duman yükseliyor, rüzgâr yanık kokusu getiriyor.`,
     `Toprakta taze izler beliriyor, buradan az önce birileri geçmiş.`,
     `${grup} işaretli bir bez parçası dala takılmış, daha yeni.`,
     `Yakınlardan bir yardım çığlığı duyuluyor, sonra kesiliyor.`,
   ]));
+}
+
+// Aynı duruma dönüp dönüp başka cümle: sıra kayıtta tutulur, art arda aynısı gelmez
+function sec(m, durum, liste) {
+  const s = (m.kayit.anlatim ??= {}), n = (s[durum] = (s[durum] ?? -1) + 1);
+  return liste[(tohumlu(`${m.kayit.tohum}|${durum}`).tam(0, liste.length - 1) + n) % liste.length];
 }
 
 export function istemKur(m, is) {
@@ -147,36 +153,77 @@ const NIYET = [
   ['ikna', /ikna|rica|yalvar|kandır|pazarlık|yalan|etkile|flört/], ['ara', /ara(?:r|ş|yı|mak|ştır)|incele|bak(?:ı|ar|mak)|iz sür|gözle|dinle(?!n)/], ['gizlen', /gizlen|saklan|sessiz|sız(?:ar|ıy)/],
   ['iyilik', /yardım|ver(?:ir|iy)|hediye|iyileştir|kurtar|ısmarla/], ['sor', /sor|konuş|anlat|selam|merhaba|haber|söyle|de(?:r|di)m? ki|\?/], ['dinlen', /dinlen|uyu|kamp|mola/], ['tirman', /tırman|atla|kır|it(?:er|iy)|kaldır|yüz(?:er|üy)|koş/],
 ];
+// [olay, cümle anahtarı]; cümleler BEDEL_SOZ'de
 const BEDEL = [
-  (p) => [{ tur: 'hasar', kim: p.id, zar: '1d4' }, 'Ama bu iş canını yakıyor.'],
-  (p) => (p.altin > 0 ? [{ tur: 'altin', kim: p.id, miktar: -Math.min(p.altin, 5) }, 'Ama kesesinden birkaç altın yere saçılıp kayboluyor.'] : null),
-  (p, y) => (y.kisiler.length ? [{ tur: 'tavir', kisi: y.kisiler.at(-1).id, miktar: -8, neden: `${p.ad} yaparken gördüm` }, `Ama ${y.kisiler.at(-1).ad} olanı gördü.`] : null),
-  () => [{ tur: 'sure', saat: 2 }, 'Ama iş uzuyor, çok zaman gidiyor.'],
+  (p) => [{ tur: 'hasar', kim: p.id, zar: '1d4' }, 'can'],
+  (p) => (p.altin > 0 ? [{ tur: 'altin', kim: p.id, miktar: -Math.min(p.altin, 5) }, 'altin'] : null),
+  (p, y) => (y.kisiler.length ? [{ tur: 'tavir', kisi: y.kisiler.at(-1).id, miktar: -8, neden: `${p.ad} yaparken gördüm` }, 'goz'] : null),
+  () => [{ tur: 'sure', saat: 2 }, 'sure'],
 ];
-const AMA = [
-  (p) => `Yine de ${ekle(p.ad, 'in')} gözüne başka bir yol çarpıyor.`,
-  () => 'Ama bu arada ortalık değişti, başka bir kapı aralandı.',
-  (p) => `Ama ${p.ad} artık neyin ters gittiğini biliyor.`,
+const BEDEL_SOZ = {
+  can: () => ['Ama bu iş canını yakıyor.', 'Bedelini derisiyle ödüyor.', 'Bir yeri fena çarpıyor, dişini sıkıyor.', 'Elinde taze bir kesik kalıyor.'],
+  altin: () => ['Ama kesesinden birkaç altın yere saçılıp kayboluyor.', 'Kese ağzı açılıyor, birkaç altın bir daha bulunmuyor.', 'O arada birkaç altın yarıktan aşağı gidiyor.', 'Kesesi eskisinden hafif, altınlar gitmiş.'],
+  goz: (p, y) => { const ad = y.kisiler.at(-1).ad; return [`Ama ${ad} olanı gördü.`, `${ad} gözünü ayırmadan izlemiş.`, `${ad} her şeyi gördü ve yüzü asıldı.`, `Arkasını dönünce ${ekle(ad, 'le')} göz göze geliyor.`]; },
+  sure: () => ['Ama iş uzuyor, çok zaman gidiyor.', 'Bittiğinde gölgeler yer değiştirmiş.', 'Sonuç alınıyor ama saatler yanıyor.', 'Bu kadarı bile epey vakit yiyor.'],
+};
+const AMA = (p) => [
+  `Yine de ${ekle(p.ad, 'in')} gözüne başka bir yol çarpıyor.`,
+  'Ama bu arada ortalık değişti, başka bir kapı aralandı.',
+  `Ama ${p.ad} artık neyin ters gittiğini biliyor.`,
+  `${p.ad} bunu ikinci kez aynı şekilde denemeyecek.`,
+  'Ortada hâlâ denenmemiş bir şey var.',
 ];
+// Sahnedeki iki kişi ara sıra birbirine laf atar: huy -> [laf, karşılık]
+const HUY_LAF = {
+  'meraklı': [['Bunlar kim, sen biliyor musun?', 'Torbalarında ne var acaba?'], ['Dur, sonunu göreyim.', 'Sen sormazsan ben soracağım.']],
+  'korkak': [['Ben bir şey görmedim, sen de görme.', 'Kapıya yakın dur.'], ['Sesini alçalt, duyacaklar.', 'Beni karıştırma.']],
+  'açgözlü': [['Paraları var, yürüyüşlerinden belli.', 'Bana olan borcun duruyor.'], ['Bedavaya ağzımı açmam.', 'Kaç para eder bu laf?']],
+  'dürüst': [['Geçen haftaki tartıyı yanlış yaptın.', 'Onlara doğrusunu söyleyelim.'], ['Öyle olmadı, biliyorsun.', 'Yalana ortak olmam.']],
+  'şüpheci': [['Sen bunlara güveniyor musun?', 'Dün de biri böyle gelmişti.'], ['Kim söylemiş onu?', 'Görmeden inanmam.']],
+  'geveze': [['Duydun mu, değirmencinin karısı yine gitmiş.', 'Sana bir şey diyeceğim, kimseye söyleme.'], ['Aa, asıl onu bana sor.', 'Ben zaten herkese söyledim.']],
+  'kibirli': [['Önümden çekil.', 'Bunlarla konuşacak kadar düştün mü?'], ['Sana soran olmadı.', 'Ben bilirim, sen dinle.']],
+  'merhametli': [['Yorgun görünüyorlar, bir tas çorba ver.', 'Senin öksürüğün geçmedi mi?'], ['Üstüne gitme adamın.', 'Kızma, o da sıkıntıda.']],
+  'kinci': [['Çitimi ne zaman onaracaksın?', 'Geçen kışı unutmadım.'], ['Bunu da yazdım bir kenara.', 'Sıra bana gelince görürsün.']],
+  'neşeli': [['Yüzün yine sirke satıyor.', 'Akşama içkiler senden, unutma.'], ['Gül biraz, ölmedik.', 'Olsun, anlatacak laf çıktı.']],
+  'yorgun': [['Bağırma, başım ağrıyor.', 'Bu çuvalı biraz da sen taşı.'], ['Ne olursa olsun.', 'Yarın konuşuruz.']],
+  'hesapçı': [['Üç çuval eksik, saydım.', 'Bunların gelişi fiyatları oynatır.'], ['Hesabı tutmuyor.', 'Kârı ne, onu söyle.']],
+  'batıl inançlı': [['Sabah karga sağdan uçtu.', 'Eşiğe tuz döktün mü?'], ['Ağzından yel alsın.', 'Bu hayra alamet değil.']],
+  'cesur': [['Sen kal, ben konuşurum.', 'Baltayı nereye koydun?'], ['Gelen gelsin.', 'Korkacaksan içeri gir.']],
+  'yalnız': [['Akşam yine uğrayacak mısın?', 'Kimse bir şey sormuyor bana.'], ['Bana fark etmez.', 'En azından biri konuştu.']],
+  'içten pazarlıklı': [['Sen söyle, ben arkandayım.', 'Geçen konuştuğumuz iş aramızda.'], ['Tabii, sen nasıl dersen.', 'Bunu sonra konuşuruz.']],
+};
+const LAF_BOS = [['İşine bak.', 'Gördün mü şunları?', 'Bugün tuhaf bir gün.', 'Bir şey mi oldu?'], ['Bana mı dedin?', 'Sonra.', 'Sen öyle san.', 'Hele bir dur.']];
+function laf(m, is, c) {
+  const y = m.yer(), k = m.kayit;
+  if (is.acilis || is.kesin || is.kurban || k.savas || y.dusmanlar.length || y.kisiler.length < 2 || c.karar === 'saldiri') return;
+  if (c.olaylar.some((o) => ['kisi_saldirir', 'savas', 'dusman_ekle'].includes(o.tur))) return;
+  const r = tohumlu(`${k.tohum}|laf|${k.sayac}|${is.eylem}`);
+  if (!r.sans(.35)) return;
+  const a = r.sec(y.kisiler), b = r.sec(y.kisiler.filter((x) => x !== a));
+  [a, b].forEach((x, i) => c.replikler.push({ kim: x.ad, soz: sec(m, `laf|${i}|${x.huy}`, HUY_LAF[x.huy]?.[i] ?? LAF_BOS[i]) }));
+}
+
 export function kuralliUsta(m, is) {
   const olay = kendiliginden(m, is), l = is.hamleler ?? [];
   let c;
   if (l.length) c = birlestir(l.map((h) => {
     const q = tekHamle(m, { oyuncu: h.oyuncu, eylem: h.eylem || h.soz || '', sozlu: !h.eylem, zar: h.zar, sonuc: h.sonuc, kesin: h.kesin, kurban: h.kurban, dirilt: h.dirilt });
-    if (l.length > 1 && !q.anlati.includes(h.oyuncu.ad)) q.anlati = `Sıra ${ekle(h.oyuncu.ad, 'de')}. ${q.anlati}`;       // kimin hamlesine karşılık olduğu belli olsun
+    if (l.length > 1 && !q.anlati.includes(h.oyuncu.ad)) q.anlati = `${sec(m, 'sira', [`Sıra ${ekle(h.oyuncu.ad, 'de')}.`, `Şimdi ${h.oyuncu.ad}.`, `Gözler ${ekle(h.oyuncu.ad, 'de')}.`, `${h.oyuncu.ad} öne çıkıyor.`])} ${q.anlati}`;       // kimin hamlesine karşılık olduğu belli olsun
     return q;
   }));
   else if (is.tip !== 'varis' && !is.oyuncu) c = dusmanEli(m, is);
   else c = tekHamle(m, is);
   if (olay && c.karar !== 'saldiri') c.anlati += ' ' + olay;
+  laf(m, is, c);
+  c.replikler = c.replikler.slice(0, 6);
   return c;
 }
 function tekHamle(m, is) {
   const kucuk = is.zar?.yuz === 10, sonuc = kucuk ? null : sonucu(is), p = is.oyuncu;       // d10 küçük iştir, zarsız sayılır
   const zar = sonuc ? { dogal: sonuc === 'kusursuz' ? 20 : sonuc === 'felaket' ? 1 : 10, basari: ['kusursuz', 'basari', 'bedelli'].includes(sonuc) } : undefined;
   const c = kuralliCekirdek(m, { ...is, zar }), r = tohumlu(`${m.kayit.tohum}|b|${m.kayit.sayac}|${is.eylem}`);
-  if (sonuc === 'bedelli' && !is.kesin) { const [o, soz] = r.sec(BEDEL.map((f) => f(p, m.yer())).filter(Boolean)); c.olaylar.push(o); c.anlati += ' ' + soz; }
-  if (sonuc === 'basarisiz' && !is.kesin) c.anlati += ' ' + r.sec(AMA)(p);
+  if (sonuc === 'bedelli' && !is.kesin) { const [o, soz] = r.sec(BEDEL.map((f) => f(p, m.yer())).filter(Boolean)); c.olaylar.push(o); c.anlati += ' ' + sec(m, `bedel-${soz}`, BEDEL_SOZ[soz](p, m.yer())); }
+  if (sonuc === 'basarisiz' && !is.kesin) c.anlati += ' ' + sec(m, 'ama', AMA(p));
   const h = c.olaylar.find((o) => o.tur === 'tavir' && Math.abs(o.miktar) >= 14);
   if (h) { const kim = m.yer().kisiler.find((x) => x.id === h.kisi)?.ad; if (kim) c.hatirla = [{ metin: `${kim}: ${h.neden}`, kim: [kim, p.ad], onem: Math.abs(h.miktar) >= 30 ? 3 : 2 }]; }
   return c;
@@ -198,108 +245,291 @@ function birlestir(l) {
 // Turda yalnız karşı taraf oynadıysa: hamle satırlarından sayısız, kısa anlatı
 function dusmanEli(m, is) {
   const l = (is.satir ?? []).slice(-4).map((s) => s.replace(/: \d+ hasar(, kritik)?/, ''));
-  return { anlati: l.join(' ') || 'Karşı taraf kıpırdıyor, gözünü sizden ayırmıyor.', olaylar: [], replikler: [], oneriler: oneri(m.yer(), tohumlu(`${m.kayit.tohum}|${m.kayit.sayac}`)) };
+  return { anlati: l.join(' ') || sec(m, 'karsi', ['Karşı taraf kıpırdıyor. Gözünü sizden ayırmıyor.', 'Karşıdakiler ağırlık değiştiriyor. Silahlar inmiyor.', 'Bir homurtu yükseliyor. Kimse geri adım atmıyor.', 'Karşı taraf soluklanıyor. Açık arıyor.']), olaylar: [], replikler: [], oneriler: oneri(m.yer(), tohumlu(`${m.kayit.tohum}|${m.kayit.sayac}`)) };
 }
 function kuralliCekirdek(m, is) {
   const { oyuncu: p, eylem = '', zar, tip } = is, y = m.yer(), k = m.kayit, r = tohumlu(`${k.tohum}|${k.sayac}|${eylem}`), e = eylem.toLocaleLowerCase('tr');
   const olaylar = [], replikler = [], v = (anlati, ek = {}) => ({ anlati, olaylar, replikler, oneriler: oneri(y, r), ...ek });
   const de = (x, soz) => { replikler.push({ kim: x.ad, soz }); };
+  const s = (durum, liste) => sec(m, durum, liste), de_ = (x, durum, liste) => de(x, s(durum, liste));
   const kisi = y.kisiler.find((x) => e.includes(x.ad.split(' ')[0].toLocaleLowerCase('tr'))) ?? y.kisiler.find((x) => e.includes((rol(x.rol)?.ad ?? '-').toLocaleLowerCase('tr'))) ?? (y.kisiler.length ? r.sec(y.kisiler) : null);
-  const tanik = y.kisiler.filter((x) => x !== kisi), an = kisi && `${kisi.ad} (${rol(kisi.rol)?.ad.toLocaleLowerCase('tr')})`;
+  const tanik = y.kisiler.filter((x) => x !== kisi), an = kisi && `${kisi.ad} (${rol(kisi.rol)?.ad.toLocaleLowerCase('tr')})`, P = p && ekle(p.ad, 'in');
   if (is.acilis) return v(`${y.ad}. ${k.basla.metin}`);
-  if (tip === 'varis') return v(varis(m, y, r));
-  if (is.kesin) return v(vurusSoz(p, is.kesin, r, y));
+  if (tip === 'varis') return v(varis(m, y));
+  if (is.kesin) return v(vurusSoz(m, p, is.kesin, r, y));
   const n = niyetOku(eylem), olu = m.oluler(y).find((x) => e.includes(x.ad.split(' ')[0].toLocaleLowerCase('tr'))) ?? (n.ceset || is.dirilt ? m.oluler(y).at(-1) : null);
   if ((n.dirilt || is.dirilt) && olu) {
-    if (!zar) return v(`${p.ad}, ${ekle(olu.ad, 'in')} başına diz çöküyor. Hava ağırlaşıyor ama ölü kıpırdamıyor.`);
-    if (zar.basari) { olaylar.push({ tur: 'dirilt', kisi: olu.id }); return v(`${ekle(olu.ad, 'in')} göğsü bir kez inip kalkıyor, sonra bir daha.`); }
-    return v(`${olu.ad} yerde yatıyor, kıpırtı yok. Ölüm onu bırakmıyor.`);
+    if (!zar) return v(s('dirilt-dene', [
+      `${p.ad}, ${ekle(olu.ad, 'in')} başına diz çöküyor. Hava ağırlaşıyor ama ölü kıpırdamıyor.`,
+      `${p.ad} iki elini ${ekle(olu.ad, 'in')} göğsüne bastırıyor. Ten soğuk. Cevap yok.`,
+      `${p.ad}, ${ekle(olu.ad, 'e')} adıyla sesleniyor. Ses duvarda kalıyor.`,
+      `${p.ad} ölünün başında mırıldanıyor. ${ekle(olu.ad, 'in')} parmağı bile oynamıyor.`,
+    ]));
+    if (zar.basari) { olaylar.push({ tur: 'dirilt', kisi: olu.id }); return v(s('dirilt-oldu', [
+      `${ekle(olu.ad, 'in')} göğsü bir kez inip kalkıyor, sonra bir daha.`,
+      `${olu.ad} hırıltıyla soluk alıyor. Gözleri tavanı arıyor.`,
+      `${ekle(olu.ad, 'in')} eli kasılıyor. Sonra gözlerini açıyor.`,
+      `${olu.ad} öksürerek doğruluyor. ${p.ad} geri sıçrıyor.`,
+    ])); }
+    return v(s('dirilt-olmadi', [
+      `${olu.ad} yerde yatıyor, kıpırtı yok. Ölüm onu bırakmıyor.`,
+      `${p.ad} bekliyor, bekliyor. ${olu.ad} soluk almıyor.`,
+      `Bir an göz kapağı titredi sanılıyor. ${olu.ad} hâlâ ölü.`,
+      `${P} elleri boşa uğraşıyor. ${olu.ad} dönmüyor.`,
+    ]));
   }
   if (olu && !y.kisiler.some((x) => e.includes(x.ad.split(' ')[0].toLocaleLowerCase('tr')))) {
     if (tanik.length) olaylar.push({ tur: 'tavir', kisi: tanik[0].id, miktar: -8, neden: `${p.ad} cesetle uğraşıyordu` });
-    return v(`${p.ad} dediğini yapıyor. ${olu.ad} ölü, ceset yerde öylece yatıyor.${tanik.length ? ` ${tanik[0].ad} yüzünü buruşturup başını çeviriyor.` : ''}`);
+    const gor = tanik.length ? ' ' + s('ceset-gor', [`${tanik[0].ad} yüzünü buruşturup başını çeviriyor.`, `${tanik[0].ad} ağzını kapatıp geri çekiliyor.`, `${tanik[0].ad} olanı sessizce izliyor.`, `${tanik[0].ad} yere tükürüyor.`]) : '';
+    return v(s('ceset', [
+      `${p.ad} dediğini yapıyor. ${olu.ad} ölü, ceset yerde öylece yatıyor.`,
+      `${p.ad} cesedin yanına çömeliyor. ${olu.ad} artık hiçbir şeye karışmıyor.`,
+      `${p.ad} işini görüyor. ${ekle(olu.ad, 'in')} gözleri açık kalmış.`,
+      `${p.ad} ölüye dokunuyor. ${olu.ad} buz gibi.`,
+    ]) + gor);
   }
   let niyet = NIYET.find(([, re]) => re.test(e))?.[0] ?? 'diger';
   if (niyet === 'saldir' && !n.saldiri && (n.nesne || n.soz)) niyet = n.nesne ? 'tirman' : 'tehdit';
   if (is.sozlu && niyet !== 'tehdit' && niyet !== 'ikna') niyet = niyet === 'saldir' ? 'tehdit' : 'sor';       // yalnız konuştuysa yapmadığı işi ona yaptırma
   if (!zar) {
-    if (niyet === 'saldir' && y.dusmanlar.length) return v(`${p.ad} ilk hamleyi yapıyor. ${y.dusmanlar[0].ad} karşılık vermek için dönüyor.`, { karar: 'saldiri', saldiri: y.dusmanlar[0].id });
+    if (niyet === 'saldir' && y.dusmanlar.length) { const d = y.dusmanlar[0]; return v(s('saldir-dusman', [
+      `${p.ad} ilk hamleyi yapıyor. ${d.ad} karşılık vermek için dönüyor.`,
+      `${p.ad} ileri atılıyor. ${d.ad} dişlerini gösteriyor.`,
+      `${p.ad} silahını kaldırıyor. ${d.ad} bunu bekliyormuş.`,
+      `Bekleme bitti. ${p.ad} ${ekle(d.ad, 'in')} üstüne yürüyor.`,
+    ]), { karar: 'saldiri', saldiri: d.id }); }
     if (niyet === 'saldir' && kisi) {
-      de(kisi, 'Demek öyle!');
-      return v(`${an} geri sıçrıyor. ${tanik.length ? `${tanik[0].ad} bir adım çekiliyor, her şeyi gördü.` : 'Etrafta gören kimse yok.'}`, { karar: 'saldiri', saldiri: kisi.id });
+      de_(kisi, 'saldir-soz', ['Demek öyle!', 'Aklını mı kaçırdın?', 'Çek elini!', 'Bunu istemezdim.']);
+      const son = tanik.length
+        ? s('saldir-tanik', [`${tanik[0].ad} bir adım çekiliyor, her şeyi gördü.`, `${tanik[0].ad} bağırmaya başlıyor.`, `${tanik[0].ad} gözünü dikmiş, kimin başlattığını biliyor.`, `${ekle(tanik[0].ad, 'in')} elindeki yere düşüyor.`])
+        : s('saldir-tanksiz', ['Etrafta gören kimse yok.', 'Ortalık boş, tanık yok.', 'Bunu gören bir göz yok.', 'Yardıma gelecek kimse görünmüyor.']);
+      return v(s('saldir-kisi', [`${an} geri sıçrıyor.`, `${an} kolunu siper ediyor.`, `${an} sandalyeyi devirip geri kaçıyor.`, `${an} eline geçeni kavrıyor.`]) + ' ' + son, { karar: 'saldiri', saldiri: kisi.id });
     }
-    if (niyet === 'cal' && kisi) return v(`${kisi.ad} gözünü kesesinden ayırmıyor. ${p.ad} elini geri çekiyor.`);
-    if (niyet === 'tehdit' && kisi) return v(`${ekle(kisi.ad, 'in')} çenesi kasılıyor, ${ekle(p.ad, 'in')} ellerine bakıyor.`);
-    if (niyet === 'ikna' && kisi) { de(kisi, 'Devam et, ama kısa tut.'); return v(`${an} kollarını bağlayıp dinliyor.`); }
-    if (niyet === 'ara') return v(`${p.ad} çevreyi karış karış yokluyor, şimdilik göze çarpan bir şey yok.`);
-    if (niyet === 'gizlen') return v(`${p.ad} gölgeye çekiliyor, soluğunu tutuyor.`);
-    if (niyet === 'tirman') return v(`${p.ad} gücünü toplayıp işe girişiyor.`);
-    if (niyet === 'dinlen') { olaylar.push({ tur: 'sure', saat: 2 }); return v('Bir süre soluklanıyorsunuz. Tam bir gece uykusu için "Dinlen" düğmesi var, o yaraları da kapatır.'); }
-    if (niyet === 'iyilik' && kisi) { olaylar.push({ tur: 'tavir', kisi: kisi.id, miktar: 15, neden: `${p.ad} bana iyilik etti` }); de(kisi, 'Bunu unutmam.'); return v(`${an} önce şaşırıyor, sonra gülümsüyor.`); }
+    if (niyet === 'cal' && kisi) return v(s('cal-bak', [
+      `${kisi.ad} gözünü kesesinden ayırmıyor. ${p.ad} elini geri çekiyor.`,
+      `${kisi.ad} tam o an dönüyor. ${p.ad} elini cebine sokuyor.`,
+      `${p.ad} uzanacak oluyor. ${ekle(kisi.ad, 'in')} eli kesenin üstünde.`,
+      `Fırsat çıkmıyor. ${kisi.ad} sırtını duvara vermiş.`,
+    ]));
+    if (niyet === 'tehdit' && kisi) return v(s('tehdit-bak', [
+      `${ekle(kisi.ad, 'in')} çenesi kasılıyor, ${P} ellerine bakıyor.`,
+      `${kisi.ad} yaptığı işi bırakıyor. ${ekle(p.ad, 'i')} baştan aşağı tartıyor.`,
+      `Ses kesiliyor. ${kisi.ad} ağır ağır yutkunuyor.`,
+      `${kisi.ad} geri adım atmıyor. Gözü ${ekle(p.ad, 'de')}, eli tezgâhın altında.`,
+    ]));
+    if (niyet === 'ikna' && kisi) {
+      de_(kisi, 'ikna-soz', ['Devam et, ama kısa tut.', 'Dinliyorum. Boşa konuşma.', 'Bunun bana ne faydası var?', 'Söyle bakalım.']);
+      return v(s('ikna-bak', [`${an} kollarını bağlayıp dinliyor.`, `${an} işini bırakıp başını yana eğiyor.`, `${an} bir tabure çekip oturuyor.`, `${an} kaşını kaldırıp bekliyor.`]));
+    }
+    if (niyet === 'ara') return v(s('ara-bak', [
+      `${p.ad} çevreyi karış karış yokluyor, şimdilik göze çarpan bir şey yok.`,
+      `${p.ad} köşelere bakıyor. Toz ve eski çiviler.`,
+      `${p.ad} taşların altını kaldırıyor. Böcekten başka bir şey yok.`,
+      `${p.ad} dikkatle süzüyor ortalığı. İlk bakışta her şey yerinde.`,
+    ]));
+    if (niyet === 'gizlen') return v(s('gizlen', [
+      `${p.ad} gölgeye çekiliyor, soluğunu tutuyor.`,
+      `${p.ad} sırtını duvara veriyor. Kımıldamıyor.`,
+      `${p.ad} yığının arkasına çömeliyor. Yalnız gözleri açıkta.`,
+      `${p.ad} adımlarını yumuşatıp karanlığa karışıyor.`,
+    ]));
+    if (niyet === 'tirman') return v(s('girisim', [
+      `${p.ad} gücünü toplayıp işe girişiyor.`,
+      `${p.ad} kollarını sıvıyor. Derin bir soluk alıyor.`,
+      `${p.ad} ayağını sağlam basıp yükleniyor.`,
+      `${p.ad} bir an ölçüyor, sonra atılıyor.`,
+    ]));
+    if (niyet === 'dinlen') { olaylar.push({ tur: 'sure', saat: 2 }); return v(s('dinlen', ['Bir süre soluklanıyorsunuz.', 'Çizmeler çıkıyor, sırtlar bir yere yaslanıyor.', 'Matara elden ele dolaşıyor.', 'Kısa bir mola. Bacaklar zonkluyor.']) + ' Tam bir gece uykusu için "Dinlen" düğmesi var, o yaraları da kapatır.'); }
+    if (niyet === 'iyilik' && kisi) {
+      olaylar.push({ tur: 'tavir', kisi: kisi.id, miktar: 15, neden: `${p.ad} bana iyilik etti` });
+      de_(kisi, 'iyilik-soz', ['Bunu unutmam.', 'Kimse bana bunu yapmazdı.', 'Borçlandım sana.', 'Sağ ol. Karşılıksız kalmaz.']);
+      return v(s('iyilik', [`${an} önce şaşırıyor, sonra gülümsüyor.`, `${an} bir an bakakalıyor. Sonra başını eğiyor.`, `${an} ellerini önlüğüne silip teşekkür ediyor.`, `${ekle(an, 'in')} yüzü yumuşuyor.`]));
+    }
     if (kisi && (niyet === 'sor' || niyet === 'diger')) { const [anlati, soz] = sohbet(m, y, kisi, p, r, olaylar); de(kisi, soz); return v(anlati); }
-    if (y.dusmanlar.length) return v(`${y.dusmanlar[0].ad} her hareketinizi izliyor. Daha yaklaşırsanız iş dövüşe döner.`);
+    if (y.dusmanlar.length) { const d = y.dusmanlar[0].ad; return v(s('izliyor', [
+      `${d} her hareketinizi izliyor. Daha yaklaşırsanız iş dövüşe döner.`,
+      `${d} kıpırdamadan bakıyor. Bir adım daha atan kavgayı başlatır.`,
+      `${d} alçaktan hırlıyor. Sabrı az kaldı.`,
+      `${d} yerini koruyor. Gözü silahlarınızda.`,
+    ])); }
     olaylar.push({ tur: 'sure', saat: 1 });
-    return v(`${p.ad} dediğini yapıyor. ${ekle(y.ad, 'de')} rüzgârdan başka karşılık veren olmuyor.`);
+    return v(s('bos', [
+      `${p.ad} dediğini yapıyor. ${ekle(y.ad, 'de')} rüzgârdan başka karşılık veren olmuyor.`,
+      `${p.ad} işine bakıyor. Ortalıktan ses çıkmıyor.`,
+      `${p.ad} bir süre uğraşıyor. Gelen giden yok.`,
+      `${p.ad} yapacağını yapıyor. Uzakta bir kuş ötüp susuyor.`,
+    ]));
   }
   const iyi = zar.basari, cok = zar.dogal === 20, felaket = zar.dogal === 1;
   if (is.kurban) {
     const x = is.kurban;
-    if (iyi) { olaylar.push({ tur: 'sir', kim: p.id, metin: `${x.ad}: ${x.dert}` }); de(x, 'Yeter! Söyleyeceğim!'); return v(`${x.ad} önce dişini sıkıyor, sonra çığlığı bütün mekâna yayılıyor. En sonunda çözülüyor. Hıçkırıkların arasından şu çıkıyor: ${x.dert}.`); }
-    if (felaket || r.sans(.5)) { olaylar.push({ tur: 'kisi_saldirir', kisi: x.id }); return v(`${x.ad} acıyla haykırıyor ama konuşmuyor. Bir anlık boşlukta kurtulup ${ekle(p.ad, 'in')} üstüne atılıyor.`); }
-    de(x, 'Benden tek söz alamazsın.');
-    return v(`${x.ad} ${ekle(p.ad, 'in')} yüzüne kan tükürüyor. Sonra başı öne düşüyor, bayılmış.`);
+    if (iyi) { olaylar.push({ tur: 'sir', kim: p.id, metin: `${x.ad}: ${x.dert}` }); de_(x, 'kurban-coz-soz', ['Yeter! Söyleyeceğim!', 'Dur! Ne istersen!', 'Tamam, bırak artık!', 'Anlatacağım, yemin ederim!']); return v(s('kurban-coz', [
+      `${x.ad} dişini sıkıyor, sonra çığlığı bütün mekâna yayılıyor. Hıçkırıkların arasından şu çıkıyor: ${x.dert}.`,
+      `${x.ad} fazla dayanamıyor. Kesik kesik anlatıyor: ${x.dert}.`,
+      `${ekle(x.ad, 'in')} direnci kırılıyor. Gözlerini yerden kaldırmadan söylüyor: ${x.dert}.`,
+      `${x.ad} titremeye başlıyor. Ağzından dökülen şu: ${x.dert}.`,
+    ])); }
+    if (felaket || r.sans(.5)) { olaylar.push({ tur: 'kisi_saldirir', kisi: x.id }); return v(s('kurban-kac', [
+      `${x.ad} acıyla haykırıyor ama konuşmuyor. Bir anlık boşlukta kurtulup ${ekle(p.ad, 'in')} üstüne atılıyor.`,
+      `${ekle(x.ad, 'in')} bağı gevşiyor. Doğrudan ${ekle(p.ad, 'in')} boğazına uzanıyor.`,
+      `${x.ad} kafasını ${ekle(p.ad, 'in')} burnuna geçiriyor. Artık serbest.`,
+      `${x.ad} sandalyeyle birlikte devriliyor, kalktığında elleri boşta ve ${ekle(p.ad, 'e')} yürüyor.`,
+    ])); }
+    de_(x, 'kurban-sus-soz', ['Benden tek söz alamazsın.', 'Vur. Daha kötüsünü gördüm.', 'Bilmiyorum. Bilsem de demem.', 'Elinden gelen bu mu?']);
+    return v(s('kurban-sus', [
+      `${x.ad} ${ekle(p.ad, 'in')} yüzüne kan tükürüyor. Sonra başı öne düşüyor, bayılmış.`,
+      `${x.ad} dudağını ısırıp susuyor. Gözleri kayıyor.`,
+      `${x.ad} inliyor ama ağzını açmıyor. Kendinden geçiyor.`,
+      `${x.ad} boş boş gülüyor. Ağzından isim çıkmıyor.`,
+    ]));
   }
   if (niyet === 'cal' && kisi) {
-    if (iyi) { olaylar.push({ tur: 'altin', kim: p.id, miktar: r.tam(6, cok ? 40 : 18) }); return v(`${ekle(p.ad, 'in')} parmakları keseyi buluyor. ${kisi.ad} hiçbir şey fark etmeden lafına devam ediyor.`); }
+    if (iyi) { olaylar.push({ tur: 'altin', kim: p.id, miktar: r.tam(6, cok ? 40 : 18) }); return v(s('cal-oldu', [
+      `${P} parmakları keseyi buluyor. ${kisi.ad} hiçbir şey fark etmeden lafına devam ediyor.`,
+      `Bir dokunuş yetiyor. Altın ${ekle(p.ad, 'in')} avucunda, ${kisi.ad} başka yere bakıyor.`,
+      `${p.ad} yanından sürtünüp geçiyor. ${ekle(kisi.ad, 'in')} kesesi artık daha hafif.`,
+      `${kisi.ad} esniyor. O sırada ${P} eli işini bitirmiş.`,
+    ])); }
     olaylar.push({ tur: 'tavir', kisi: kisi.id, miktar: -35, neden: `${p.ad} beni soymaya kalktı` }, { tur: 'haber', metin: `${p.ad} adında bir hırsız ${ekle(y.ad, 'de')} iş üstünde yakalandı.`, siddet: 2, itibar: -15 });
     if (y.kisiler.some((x) => x.rol === 'muhafiz')) olaylar.push({ tur: 'kisi_saldirir', kisi: y.kisiler.find((x) => x.rol === 'muhafiz').id });
-    de(kisi, 'Hırsız!');
-    return v(`${kisi.ad} ${ekle(p.ad, 'in')} bileğini yakalıyor. Bağırışı her yerden duyuluyor.`);
+    de_(kisi, 'cal-soz', ['Hırsız!', 'Elin kesemde!', 'Tutun şunu!', 'Yakaladım seni!']);
+    return v(s('cal-yakalandi', [
+      `${kisi.ad} ${ekle(p.ad, 'in')} bileğini yakalıyor. Bağırışı her yerden duyuluyor.`,
+      `Kese yere düşüp şıngırdıyor. Herkes ${ekle(p.ad, 'e')} dönüyor.`,
+      `${kisi.ad} topuğuyla ${ekle(p.ad, 'in')} ayağına basıyor. Feryadı kapıları açtırıyor.`,
+      `${P} eli ipe dolanıyor. ${kisi.ad} bunu herkese göstere göstere bağırıyor.`,
+    ]));
   }
   if (niyet === 'tehdit' && kisi) {
     olaylar.push({ tur: 'tavir', kisi: kisi.id, miktar: -20, neden: `${p.ad} beni tehdit etti` });
-    if (iyi) { olaylar.push({ tur: 'sir', kim: p.id, metin: `${kisi.ad}: ${kisi.dert}` }); de(kisi, 'Tamam, tamam! Konuşacağım.'); return v(`${kisi.ad} geriliyor. Ağzından kaçan şu: ${kisi.dert}.`); }
+    if (iyi) { olaylar.push({ tur: 'sir', kim: p.id, metin: `${kisi.ad}: ${kisi.dert}` }); de_(kisi, 'tehdit-coz-soz', ['Tamam, tamam! Konuşacağım.', 'İndir şunu, anlatıyorum.', 'Bana dokunma, söylerim.', 'Peki! Ama benden duymadın.']); return v(s('tehdit-coz', [
+      `${kisi.ad} geriliyor. Ağzından kaçan şu: ${kisi.dert}.`,
+      `${ekle(kisi.ad, 'in')} yüzü bembeyaz. Hızlı hızlı anlatıyor: ${kisi.dert}.`,
+      `${kisi.ad} sırtı duvara değene kadar çekiliyor. Sonra söylüyor: ${kisi.dert}.`,
+      `${kisi.ad} etrafa bakıp yardım arıyor, bulamıyor. İtiraf ediyor: ${kisi.dert}.`,
+    ])); }
     if (felaket || r.sans(.4)) olaylar.push({ tur: 'kisi_saldirir', kisi: kisi.id });
-    de(kisi, 'Benden önce davrananların mezarı şurada.');
-    return v(`${kisi.ad} gözünü kırpmıyor.`);
+    de_(kisi, 'tehdit-sert-soz', ['Benden önce davrananların mezarı şurada.', 'Bitirdin mi?', 'Senden beterleri geçti buradan.', 'Bir daha söyle de herkes duysun.']);
+    return v(s('tehdit-sert', [`${kisi.ad} gözünü kırpmıyor.`, `${kisi.ad} yere tükürüp doğruluyor.`, `${kisi.ad} güler gibi oluyor. Eli bıçağının yanında.`, `${kisi.ad} bir adım öne geliyor. Korkmuş görünmüyor.`]));
   }
   if (niyet === 'ikna' && kisi) {
     olaylar.push({ tur: 'tavir', kisi: kisi.id, miktar: iyi ? 14 : -7, neden: iyi ? `${p.ad} lafının eri çıktı` : `${p.ad} beni kandırmaya çalıştı` });
-    if (iyi) { olaylar.push({ tur: 'sir', kim: p.id, metin: `${kisi.ad}: ${kisi.dert}` }, { tur: 'tecrube', miktar: 10 }); de(kisi, 'Peki, sana güveneceğim.'); return v(`${kisi.ad} başını sallıyor, sesini alçaltıp derdini açıyor: ${kisi.dert}.`); }
-    de(kisi, 'Bu masalı başkasına anlat.');
-    return v(`${kisi.ad} yüzünü buruşturuyor.`);
+    if (iyi) { olaylar.push({ tur: 'sir', kim: p.id, metin: `${kisi.ad}: ${kisi.dert}` }, { tur: 'tecrube', miktar: 10 }); de_(kisi, 'ikna-oldu-soz', ['Peki, sana güveneceğim.', 'Aklıma yattı.', 'Tamam. Beni pişman etme.', 'Uzun zamandır birine anlatacaktım.']); return v(s('ikna-oldu', [
+      `${kisi.ad} başını sallıyor, sesini alçaltıp derdini açıyor: ${kisi.dert}.`,
+      `${kisi.ad} omuzlarını indiriyor. İçindekini söylüyor: ${kisi.dert}.`,
+      `${kisi.ad} kapıyı kapatıp yanına geliyor. Fısıltıyla anlatıyor: ${kisi.dert}.`,
+      `${kisi.ad} uzun uzun bakıyor, sonra açılıyor: ${kisi.dert}.`,
+    ])); }
+    de_(kisi, 'ikna-olmadi-soz', ['Bu masalı başkasına anlat.', 'Olmaz.', 'Bana yutturamazsın.', 'İşim var benim.']);
+    return v(s('ikna-olmadi', [`${kisi.ad} yüzünü buruşturuyor.`, `${kisi.ad} başını iki yana sallıyor.`, `${kisi.ad} işine dönüyor.`, `${kisi.ad} elini sallayıp sözü kesiyor.`]));
   }
   if (niyet === 'ara') {
-    if (iyi) { if (r.sans(.55)) olaylar.push({ tur: 'altin', kim: p.id, miktar: r.tam(4, 15) }); else olaylar.push({ tur: 'esya', kim: p.id, ad: r.sec(['Paslı anahtar', 'Şifa iksiri', 'Yırtık harita parçası', 'Mühürlü mektup', 'Kor tozu kesesi']), adet: 1 }); olaylar.push({ tur: 'tecrube', miktar: 8 }); return v(`Toprağın rengi bir yerde değişiyor. ${p.ad} eşeleyince eline bir şey geliyor.`); }
-    if (y.tehdit > 1 && r.sans(.45)) { const a = m.uygunYaratik(r); olaylar.push({ tur: 'dusman_ekle', yaratik: a.id, sayi: 1 }, { tur: 'savas' }); return v(`${p.ad} kurcalarken bir şeyi uyandırıyor. ${a.ad}!`); }
-    return v('Epey zaman gidiyor, elde toz var. Üstelik birileri buradan geçtiğinizi artık anlayabilir.');
+    if (iyi) { if (r.sans(.55)) olaylar.push({ tur: 'altin', kim: p.id, miktar: r.tam(4, 15) }); else olaylar.push({ tur: 'esya', kim: p.id, ad: r.sec(['Paslı anahtar', 'Şifa iksiri', 'Yırtık harita parçası', 'Mühürlü mektup', 'Kor tozu kesesi']), adet: 1 }); olaylar.push({ tur: 'tecrube', miktar: 8 }); return v(s('ara-buldu', [
+      `Toprağın rengi bir yerde değişiyor. ${p.ad} eşeleyince eline bir şey geliyor.`,
+      `Bir tahta ötekilerden boş ses veriyor. ${p.ad} altından bir şey çıkarıyor.`,
+      `${p.ad} duvardaki gevşek taşı çekiyor. Arkası boş değil.`,
+      `Işığı yakalayan küçük bir parıltı. ${p.ad} uzanıp alıyor.`,
+    ])); }
+    if (y.tehdit > 1 && r.sans(.45)) { const a = m.uygunYaratik(r); olaylar.push({ tur: 'dusman_ekle', yaratik: a.id, sayi: 1 }, { tur: 'savas' }); return v(s('ara-uyandi', [
+      `${p.ad} kurcalarken bir şeyi uyandırıyor. ${a.ad}!`,
+      `${P} elinin altında bir şey kımıldıyor. ${a.ad}!`,
+      `Arkadan bir soluk sesi geliyor. ${p.ad} dönüyor: ${a.ad}!`,
+      `${p.ad} yanlış taşı kaldırıyor. Altından ${a.ad} doğruluyor.`,
+    ])); }
+    return v(s('ara-bos', [
+      'Epey zaman gidiyor, elde toz var. Üstelik birileri buradan geçtiğinizi artık anlayabilir.',
+      `${p.ad} her yeri altüst ediyor. Hiçbir şey çıkmıyor, izler de ortada kalıyor.`,
+      'Aranan her neyse burada değil ya da iyi saklanmış. Gün biraz daha ilerliyor.',
+      `${p.ad} bir kırık çanakla bir eski çivi buluyor. Hepsi bu.`,
+    ]));
   }
-  if (iyi) { olaylar.push({ tur: 'tecrube', miktar: 8 }); return v(cok ? `${p.ad} bunu öyle temiz yapıyor ki kendisi bile bir an duraksıyor.` : `${ekle(p.ad, 'in')} yaptığı tutuyor.`); }
+  if (iyi) { olaylar.push({ tur: 'tecrube', miktar: 8 }); return v(cok ? s('cok-iyi', [
+    `${p.ad} bunu öyle temiz yapıyor ki kendisi bile bir an duraksıyor.`,
+    `Tek seferde, pürüzsüz. ${p.ad} kendi eline bakıyor.`,
+    `${p.ad} hiç zorlanmıyor. Gören olsa yıllardır bu işi yaptığını sanır.`,
+    `Her şey yerli yerine oturuyor. ${p.ad} soluk soluğa bile değil.`,
+  ]) : s('iyi', [
+    `${P} yaptığı tutuyor.`,
+    `${p.ad} zorlanıyor ama beceriyor.`,
+    `${p.ad} istediğini alıyor. Fazlası yok, eksiği de.`,
+    `Oldu. ${p.ad} ellerini silkeliyor.`,
+  ])); }
   if (felaket || r.sans(.4)) olaylar.push({ tur: 'hasar', kim: p.id, zar: '1d6' });
   if (tanik.length) olaylar.push({ tur: 'tavir', kisi: tanik[0].id, miktar: -5, neden: `${p.ad} gözümün önünde beceriksizlik etti` });
-  return v(`Olmuyor. ${p.ad} dengesini kaybediyor, çıkan gürültü uzaktan duyuluyor.`);
+  return v(s('olmadi', [
+    `Olmuyor. ${p.ad} dengesini kaybediyor, çıkan gürültü uzaktan duyuluyor.`,
+    `${P} eli kayıyor. Devrilen şeyin sesi herkesin başını çevirtiyor.`,
+    `${p.ad} yarı yolda kalıyor. Arkasında büyük bir şangırtı.`,
+    `Tutmadı. ${p.ad} yere kapaklanıyor.`,
+  ]));
 }
-function vurusSoz(p, s, r, y) {
-  if (!s.ad) return (s.soz ?? s.metin?.replace(/^SONUÇ KESİN: /, '')) || `${ekle(p.ad, 'in')} hamlesi boşluğa gidiyor.`;
-  const gor = y.kisiler.length ? ` ${r.sec(y.kisiler).ad} donup kalıyor.` : '';
-  if (s.oldu) return `${ekle(p.ad, 'in')} yaptığı tam istediği gibi oluyor. ${s.ad} yere yığılıyor ve bir daha kalkmıyor.${gor}`;
-  if (s.n) return `Darbe değiyor ama yetmiyor. ${s.ad} sendeliyor, dişini sıkıp ayakta kalıyor.`;
-  return `${s.ad} son anda kurtuluyor.${s.geri ? ` Hamle geri tepiyor, ${p.ad} yara alıyor.` : ''}`;
+function vurusSoz(m, p, k, r, y) {
+  if (!k.ad) return (k.soz ?? k.metin?.replace(/^SONUÇ KESİN: /, '')) || sec(m, 'vurus-bos', [`${ekle(p.ad, 'in')} hamlesi boşluğa gidiyor.`, `${p.ad} havayı dövüyor.`, `${ekle(p.ad, 'in')} darbesi hiçbir şeye değmiyor.`, `${p.ad} boş yere hamle ediyor.`]);
+  const g = y.kisiler.length ? r.sec(y.kisiler).ad : null, gor = g ? ' ' + sec(m, 'vurus-gor', [`${g} donup kalıyor.`, `${g} ağzını açmış bakıyor.`, `${g} geri geri kaçıyor.`, `${g} gözlerini kapatıyor.`]) : '';
+  if (k.oldu) return sec(m, 'vurus-oldu', [
+    `${ekle(p.ad, 'in')} yaptığı tam istediği gibi oluyor. ${k.ad} yere yığılıyor ve bir daha kalkmıyor.`,
+    `${p.ad} işi bitiriyor. ${k.ad} dizlerinin üstüne çöküp devriliyor.`,
+    `Tek ses, sonra sessizlik. ${k.ad} artık kıpırdamıyor.`,
+    `${k.ad} bir şey söyleyecek oluyor, söyleyemiyor. ${p.ad} geri çekiliyor.`,
+  ]) + gor;
+  if (k.n) return sec(m, 'vurus-yara', [
+    `Darbe değiyor ama yetmiyor. ${k.ad} sendeliyor, dişini sıkıp ayakta kalıyor.`,
+    `${p.ad} kan akıtıyor. ${k.ad} hâlâ ayakta ve öfkeli.`,
+    `${k.ad} iki adım geri gidiyor. Düşmüyor.`,
+    `İsabet. ${k.ad} yarasına bakıp ${ekle(p.ad, 'e')} dönüyor.`,
+  ]);
+  return sec(m, 'vurus-iska', [`${k.ad} son anda kurtuluyor.`, `${k.ad} yana kayıyor, darbe boşa iniyor.`, `${ekle(p.ad, 'in')} hamlesi ${ekle(k.ad, 'i')} sıyırıp geçiyor.`, `${k.ad} geri sekiyor. Değmedi.`])
+    + (k.geri ? ' ' + sec(m, 'vurus-geri', [`Hamle geri tepiyor, ${p.ad} yara alıyor.`, `${p.ad} kendi hızıyla savrulup yaralanıyor.`, `Üstelik ${p.ad} açık veriyor ve yara alıyor.`, `${p.ad} ters düşüyor, canı yanıyor.`]) : '');
 }
 // [anlatı, kişinin sözü]
 function sohbet(m, y, k, p, r, olaylar) {
-  const t = m.tavirOf(k), h = m.duyulan(y).at(-1), hak = k.hafiza.at(-1);
-  if (t <= -25) return [`${k.ad} sırtını dönüyor.${hak ? ` Belli ki aklında şu var: ${hak}.` : ''}`, `Seninle işim yok, ${p.ad}.`];
+  const t = m.tavirOf(k), h = m.duyulan(y).at(-1), hak = k.hafiza.at(-1), s = (durum, liste) => sec(m, durum, liste);
+  if (t <= -25) return [s('soguk', [`${k.ad} sırtını dönüyor.`, `${k.ad} yüzüne bakmadan işine devam ediyor.`, `${k.ad} dişlerinin arasından konuşuyor.`, `${k.ad} araya bir adım mesafe koyuyor.`]) + (hak ? ` Belli ki aklında şu var: ${hak}.` : ''),
+    s('soguk-soz', [`Seninle işim yok, ${p.ad}.`, `Git başımdan, ${p.ad}.`, `Yine mi sen, ${p.ad}?`, 'Sana verecek lafım yok.'])];
   olaylar.push({ tur: 'sure', saat: 0 });
-  if (h && r.sans(.6)) return [`${k.ad} çevreyi kolaçan edip sesini alçaltıyor. ${h.itibar < 0 ? 'Konuşurken sizi baştan aşağı süzüyor.' : 'Lafını bitirince omuz silkiyor.'}`, `Duydun mu? ${h.metin}`];
-  if (t >= 20) { olaylar.push({ tur: 'sir', kim: p.id, metin: `${k.ad}: ${k.dert}` }); return [`${k.ad} size yer açıyor, lafı uzatmadan derdini döküyor: ${k.dert}.`, 'Sana anlatırım.']; }
-  const n = r.sec(m.komsular());
-  return [`${k.ad} ${k.huy} biri, hemen belli oluyor.`, `${buyukHarf(n.yon)} tarafında ${n.ad} var. ${n.tehdit > 3 ? 'Ama oraya giden pek dönmez.' : 'Yol fena değildir.'}`];
+  if (h && r.sans(.6)) return [s('haber', [`${k.ad} çevreyi kolaçan edip sesini alçaltıyor.`, `${k.ad} sana doğru eğiliyor.`, `${k.ad} lafa hemen giriyor.`, `${k.ad} elindekini bırakıp yaklaşıyor.`]) + ' ' + (h.itibar < 0
+    ? s('haber-kotu', ['Konuşurken sizi baştan aşağı süzüyor.', 'Gözü silahlarınızda.', 'Sizden bahsettiğini saklamıyor.', 'Sesinde bir çekingenlik var.'])
+    : s('haber-iyi', ['Lafını bitirince omuz silkiyor.', 'Sonra tepkini bekliyor.', 'Bunu anlatmaktan keyif alıyor.', 'Ardından işine dönüyor.'])),
+    s('haber-soz', [`Duydun mu? ${h.metin}`, `Herkes bunu konuşuyor: ${h.metin}`, `Yoldan gelen biri dedi ki: ${h.metin}`, `Benden duymadın ama... ${h.metin}`])];
+  if (t >= 20) { olaylar.push({ tur: 'sir', kim: p.id, metin: `${k.ad}: ${k.dert}` }); return [s('sicak', [
+    `${k.ad} size yer açıyor, lafı uzatmadan derdini döküyor: ${k.dert}.`,
+    `${k.ad} önünüze ekmek koyuyor. Sonra içini açıyor: ${k.dert}.`,
+    `${k.ad} sizi görünce rahatlıyor. Derdi şu: ${k.dert}.`,
+    `${k.ad} sesini alçaltıp güvenerek anlatıyor: ${k.dert}.`,
+  ]), s('sicak-soz', ['Sana anlatırım.', 'Sizden saklayacak değilim.', 'Aramızda kalsın.', 'İyi ki geldiniz.'])]; }
+  const n = r.sec(m.komsular()), yon = buyukHarf(n.yon);
+  return [s('tanis', [`${k.ad} ${k.huy} biri, hemen belli oluyor.`, `${k.ad} konuşurken ${k.huy} hâlini saklayamıyor.`, `${k.ad} cevap veriyor. Sesinden ${k.huy} biri olduğu anlaşılıyor.`, `İki laf yetiyor: ${k.ad} ${k.huy} biri.`]),
+    s('yol-soz', [`${yon} tarafında ${n.ad} var.`, `Yolunuz ${n.yon} yönüne düşerse ${n.ad} çıkar karşınıza.`, `${n.ad} mi? ${yon} tarafında.`, `Buradan ${n.yon} yönünde ${n.ad} durur.`]) + ' ' + (n.tehdit > 3
+      ? s('yol-kotu', ['Ama oraya giden pek dönmez.', 'Ben gitmezdim.', 'Gidecekseniz silahsız gitmeyin.', 'Orada işler ters.'])
+      : s('yol-iyi', ['Yol fena değildir.', 'Yürüyene zararı olmaz.', 'Gidip gelen çok.', 'Gündüz giderseniz sorun çıkmaz.']))];
 }
-function varis(m, y, r) {
-  const hava = { ova: 'Otlar diz boyu, rüzgâr aralarında dolaşıyor.', orman: 'Dallar tepede kapanmış, ışık yere parça parça düşüyor.', dag: 'Hava ince, taşlar ayağın altında kayıyor.', kar: 'Kar adımları yutuyor, soluklar buhar oluyor.', col: 'Kum sıcak, ufuk titriyor.', bataklik: 'Çamur her adımda çizmeyi geri istiyor.', kul: 'Gökten ince kül yağıyor, toprak ılık.', lav: 'Yerdeki çatlaklardan turuncu ışık sızıyor.', kiyi: 'Tuz kokusu ve martı sesi karşılıyor sizi.', kemik: 'Yerdeki beyazlık kar değil, kemik.', magara: 'Bir yerlerde su damlıyor, sesi üç kere geri dönüyor.', harabe: 'Taşların arasını ot basmış, ama bir patika yeni ezilmiş.' }[y.biyom];
+const HAVA = {
+  ova: ['Otlar diz boyu, rüzgâr aralarında dolaşıyor.', 'Ufka kadar düzlük. Gizlenecek yer yok.', 'Toprak yol otların arasında kayboluyor.', 'Bir sığırcık sürüsü havalanıyor.'],
+  orman: ['Dallar tepede kapanmış, ışık yere parça parça düşüyor.', 'Islak yaprak kokuyor. Kuşlar birden susuyor.', 'Kökler yolu yarmış, her adım hesaplı.', 'Gövdeler sık. Ses uzağa gitmiyor.'],
+  dag: ['Hava ince, taşlar ayağın altında kayıyor.', 'Rüzgâr kayaların arasında ıslık çalıyor.', 'Yol uçurumun kenarından dönüyor.', 'Yukarıdan ufak taşlar yuvarlanıyor.'],
+  kar: ['Kar adımları yutuyor, soluklar buhar oluyor.', 'Her yer beyaz. Parmaklar uyuşuyor.', 'Buz kabuğu her adımda çatırdıyor.', 'Tipi izleri dakikada kapatıyor.'],
+  col: ['Kum sıcak, ufuk titriyor.', 'Güneş tepede. Matara hafif.', 'Kum çizmeye doluyor, gölge yok.', 'Uzakta bir kemik yığını parlıyor.'],
+  bataklik: ['Çamur her adımda çizmeyi geri istiyor.', 'Su yüzeyinde kabarcıklar patlıyor.', 'Sinek vızıltısı kesilmiyor. Koku ağır.', 'Sis diz boyunda, zemin görünmüyor.'],
+  kul: ['Gökten ince kül yağıyor, toprak ılık.', 'Her şey gri. Ağız tadı acı.', 'Yanık gövdeler dikili duruyor.', 'Adımlar külde derin iz bırakıyor.'],
+  lav: ['Yerdeki çatlaklardan turuncu ışık sızıyor.', 'Sıcak yüzü yalıyor, hava kükürt kokuyor.', 'Kaya kabuğunun altında bir şey akıyor.', 'Uzakta bir patlama, sonra kıvılcımlar.'],
+  kiyi: ['Tuz kokusu ve martı sesi karşılıyor sizi.', 'Dalga çakılları sürükleyip geri bırakıyor.', 'Kurumaya serilmiş ağlar rüzgârda sallanıyor.', 'Kıyıda yosun tutmuş tahtalar yatıyor.'],
+  kemik: ['Yerdeki beyazlık kar değil, kemik.', 'Kaburgalar adam boyu kemer yapmış.', 'Her adımda bir şey kırılıyor. Bakmamak daha iyi.', 'Rüzgâr boş kafataslarında uğulduyor.'],
+  magara: ['Bir yerlerde su damlıyor, sesi üç kere geri dönüyor.', 'Meşale ışığı ıslak duvarda titriyor.', 'Tavan alçalıyor. Soğuk bir hava akıyor.', 'Kendi adımlarınız arkanızdan geliyor.'],
+  harabe: ['Taşların arasını ot basmış, ama bir patika yeni ezilmiş.', 'Yarım bir kemer ayakta. Altında taze kül var.', 'Devrik sütunların üstünde kertenkeleler.', 'Duvarlarda silinmiş bir arma duruyor.'],
+};
+function varis(m, y) {
   const k = y.kisiler[0], d = y.dusmanlar[0];
-  return `${y.ad}. ${hava} ${d ? `${y.dusmanlar.length > 1 ? `Karşınızda ${y.dusmanlar.length} ${d.ad.toLocaleLowerCase('tr')} var` : `Karşınızda bir ${d.ad.toLocaleLowerCase('tr')} var`}, henüz üstünüze gelmedi.` : k ? `${k.ad} (${rol(k.rol).ad.toLocaleLowerCase('tr')}) başını kaldırıp size bakıyor${y.itibar < -15 ? ', bakışı hiç dostça değil' : ''}.` : 'Görünürde kimse yok.'}`;
+  let son;
+  if (d) {
+    const ne = `${y.dusmanlar.length > 1 ? y.dusmanlar.length : 'bir'} ${d.ad.toLocaleLowerCase('tr')}`;
+    son = sec(m, 'varis-dusman', [`Karşınızda ${ne} var, henüz üstünüze gelmedi.`, `Yolun ortasında ${ne} duruyor ve sizi tartıyor.`, `Önce ses, sonra görüntü: ${ne}. Daha saldırmadı.`, `İleride ${ne} başını kaldırıyor. Arada birkaç adım var.`]);
+  } else if (k) {
+    const kim = `${k.ad} (${rol(k.rol).ad.toLocaleLowerCase('tr')})`;
+    son = y.itibar < -15
+      ? sec(m, 'varis-soguk', [`${kim} başını kaldırıp size bakıyor, bakışı hiç dostça değil.`, `${kim} sizi görünce kapısını yarıya indiriyor.`, `${kim} yere tükürüyor. Sizi tanımış.`, `${kim} yanındakine bir şey fısıldayıp sizi gösteriyor.`])
+      : sec(m, 'varis-kisi', [`${kim} başını kaldırıp size bakıyor.`, `${kim} elindeki işi bırakıp yaklaşanları süzüyor.`, `${kim} eşikte duruyor, sizi bekliyor gibi.`, `İlk gördüğünüz yüz ${kim}. O da sizi gördü.`]);
+  } else son = sec(m, 'varis-bos', ['Görünürde kimse yok.', 'Ne insan var ne ses.', 'Burada sizden başkası görünmüyor.', 'Ortalık boş, fazla boş.']);
+  return `${y.ad}. ${sec(m, `hava-${y.biyom}`, HAVA[y.biyom])} ${son}`;
 }
 function oneri(y, r) {
   if (y.dusmanlar.length) return ['Sessizce geri çekilirim', `${y.dusmanlar[0].ad} üstüne saldırırım`, 'Çevreyi incelerim'];

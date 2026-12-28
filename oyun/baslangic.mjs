@@ -52,7 +52,7 @@ export const DURUMLAR = [
   ]),
   D('yangin', 'koy kasaba maden kamp', [23, 3], false, [
     'Ambar yanıyor. Kapısı dışarıdan zincirli, içeriden yumruk sesi geliyor.',
-    'Çığlıkla uyanıyorsun{|uz}. Alevler tek bir çadıra, tek bir eve yürümüş; komşular kovayı bırakmış izliyor.',
+    'Çığlıkla uyanıyorsun{|uz}. Alevler tek bir haneye yürümüş; komşular kovayı bırakmış izliyor.',
   ]),
   D('gocuk', 'magara maden', [8, 20], true, [
     'Giriş göçtü, toz hâlâ inmedi. Meşalenin alevi karanlığa doğru yatıyor: bir yerden hava geliyor.',
