@@ -1,0 +1,283 @@
+// Kasaba parçaları: yalnız veri. Birleştiren oyun/kasaba.mjs.
+// Koşullar: rol (parçanın sahibi), oteki (ikinci kişinin rolü), yer (yer türü), biyom, cocuk (yalnız çocuklar),
+// dukkan (ikinci kişi o dükkânın sahibi olur), bag (ikinci kişinin birinciye göre sıfatı).
+// Metinde {kisi}, {oteki}, {yer}; ek için {kisi:i}, {oteki:e}, {yer:de} (de den e i in le).
+
+const DENIZ = ['liman'], DAG = ['maden'];
+
+export const ADLAR = ['Alâra', 'Bersu', 'Cavit', 'Dorun', 'Elmas', 'Ferhun', 'Gülce', 'Harun', 'Ilgın', 'İskender', 'Kâmer', 'Lodos', 'Mihri', 'Nazlı', 'Orhun', 'Poyraz', 'Rüstem', 'Sabiha', 'Şahap', 'Tomris', 'Umay', 'Vedat', 'Yaman', 'Zülal', 'Bahtiyar', 'Çağrı', 'Dilruba', 'Esved', 'Fatin', 'Gaffar', 'Hüma', 'İdris', 'Kiraz', 'Leylim', 'Nuri', 'Oğuz', 'Pakize', 'Ruhi', 'Selvi', 'Tahir', 'Ulya', 'Vasıf', 'Yosun', 'Zeki', 'Asuman', 'Barbaros', 'Ceren',
+  'Leyla', 'Mahmut', 'Cemile', 'Hasan', 'Hatice', 'Kerim', 'Zeynep', 'Yakup', 'Sultan', 'Salih', 'Feride', 'Davut', 'Emine', 'Haydar', 'Nermin', 'Murat', 'Ayşe', 'Kadir', 'Sevda', 'Hamza', 'Meryem', 'Şükrü', 'Derya', 'Burak', 'Elif', 'Cemal', 'Aysel', 'Tuncay', 'Perihan', 'Sadık'];
+
+// ---------------------------------------------------------------- istekler
+const I = (id, metin, k = {}) => ({ id, metin, ...k });
+export const ISTEKLER = [
+  I('i01', 'köprünün ötesindeki tarlayı geri almak istiyor', { rol: ['ciftci', 'koylu', 'dede', 'nine'] }),
+  I('i02', 'ölmeden önce bir kez deniz görmek istiyor', { biyom: ['ova', 'dag', 'orman', 'col', 'kar', 'kul'] }),
+  I('i03', 'kendi adını taşıyan bir bıçak dövdürecek parayı biriktiriyor'),
+  I('i04', 'okuma öğrenmek istiyor ama bunu kimseye söylemeye utanıyor', { rol: ['koylu', 'muhafiz', 'madenci', 'balikci', 'demirci', 'coban', 'parali', 'ciftci'] }),
+  I('i05', 'evinin altından gelen tıkırtıyı birinin gelip dinlemesini istiyor'),
+  I('i06', '{oteki:in} hanı satmasını engellemek istiyor', { oteki: ['hanci'], bag: 'dost' }),
+  I('i07', '{yer:den} bir daha dönmemek üzere gitmek istiyor, yanına alacağı biri yok'),
+  I('i08', 'her yıl kaybettiği güreşi bu yıl {oteki:e} karşı kazanmak istiyor', { bag: 'düşman' }),
+  I('i09', 'babasından kalan kilitli sandığı açtıracak bir usta arıyor'),
+  I('i10', 'rüyasında gördüğü yeşil kapıyı bulmak istiyor; çizimini herkese gösteriyor'),
+  I('i11', 'üç başlı keçisini panayırda birinciliğe hazırlıyor', { rol: ['coban', 'ciftci', 'koylu', 'nine', 'dede'] }),
+  I('i12', 'sağır olan kulağına yeniden ses getirecek bir hekim arıyor'),
+  I('i13', '{oteki:le} on iki yıllık küslüğü bitirmek istiyor ama ilk sözü kendisi söylemeyecek', { bag: 'kardeş' }),
+  I('i14', 'surlardaki gece nöbetinden gündüze geçmek için komutana verecek bir bahane arıyor', { rol: ['muhafiz', 'sovalye'], yer: ['kale', 'sehir', 'kasaba'] }),
+  I('i15', 'eline geçen haritadaki kuyuyu kazacak güçlü iki kişi arıyor'),
+  I('i16', 'şehirde dükkân açacak sermayeyi {oteki:den} koparmak istiyor', { rol: ['tuccar', 'seyyar', 'demirci', 'asci'], bag: 'ortak' }),
+  I('i17', 'kimsenin yiyemediği kadar acı bir biber yetiştirmeye uğraşıyor', { rol: ['ciftci', 'asci', 'nine', 'dede', 'koylu'] }),
+  I('i18', 'bir ejder kemiği bulup lavta yaptırmak istiyor', { rol: ['ozan'] }),
+  I('i19', 'kendisi hakkında yazılmış alaycı türküyü yakan kişiyi bulmak istiyor'),
+  I('i20', 'çırak tutacak ama gelen her adayı üçüncü gün kaçırıyor; dayanacak birini arıyor', { rol: ['demirci', 'simyaci', 'sifaci', 'asci'] }),
+  I('i21', 'kayıp kervandan sağ çıkan olup olmadığını öğrenmek istiyor', { yer: ['han', 'kasaba', 'sehir', 'kamp'] }),
+  I('i22', 'denize saldığı ağa takılan bronz eli kimin aradığını merak ediyor', { rol: ['balikci', 'denizci', 'kaptan'] }),
+  I('i23', 'kuzey damarını açtırmak için ustabaşını ikna edecek bir kanıt arıyor', { yer: DAG, rol: ['madenci'] }),
+  I('i24', 'tapınağın çatısını kıştan önce onartacak bağışı toplamaya çalışıyor', { rol: ['rahip', 'kesis'] }),
+  I('i25', 'kadılık sınavını kazanacak, yedinci kez hazırlanıyor', { rol: ['katip'] }),
+  I('i26', 'burnu koku almıyor; yemeklerini tattıracak dürüst bir dil arıyor', { rol: ['asci', 'hanci'] }),
+  I('i27', 'mezar taşına yazdıracağı sözü henüz bulamadı, herkesten öneri topluyor', { rol: ['nine', 'dede', 'mezarci'] }),
+  I('i28', 'ona kendi boyunda bir kılıç yapılmasını istiyor', { cocuk: true }),
+  I('i29', 'yürüyen kayayı gördüğüne büyükleri inandırmak istiyor', { cocuk: true }),
+  I('i30', 'kaybolan köpeğini bulmak için herkese kurabiye vaat ediyor', { cocuk: true }),
+  I('i31', 'bir gün muhafız olmak istiyor; tahta mızrağıyla meydanda nöbet tutuyor', { cocuk: true }),
+  I('i32', 'topladığı tuhaf taşları gerçek paraya satmak istiyor', { cocuk: true }),
+  I('i33', 'gemiye miço yazılmak istiyor, kimse izin vermiyor', { cocuk: true, yer: DENIZ }),
+  I('i34', 'küçük kardeş istemediğini herkese duyurmak istiyor', { cocuk: true }),
+  I('i35', '{oteki:in} ondan habersiz aldığı atı geri almak istiyor', { bag: 'akraba' }),
+  I('i36', 'sesi güzel birini bulup {oteki:e} söyleyemediklerini onun ağzından söyletmek istiyor', { bag: 'sevdiği' }),
+  I('i37', 'bir soylunun sofrasında yemek yemek için uydurma bir unvan peşinde', { yer: ['sehir', 'kale', 'kasaba'], rol: ['seyyar', 'dilenci', 'sakaci', 'tuccar'] }),
+  I('i38', 'kar kalkmadan geçidi aşacak cesur bir yoldaş arıyor', { biyom: ['kar', 'dag'] }),
+  I('i39', 'bataklıkta kalan atalarının evinden bir tek kapı tokmağını getirtmek istiyor', { biyom: ['bataklik'] }),
+  I('i40', 'kum yutan değirmeni yeniden döndürmek istiyor', { biyom: ['col'] }),
+  I('i41', 'ormanda her gece yakılan ateşin kime ait olduğunu öğrenmek istiyor', { biyom: ['orman'] }),
+  I('i42', 'kül yağmayan bir toprakta tek bir domates yetiştirmek istiyor', { biyom: ['kul', 'lav'] }),
+  I('i43', 'atını satmadan kışı çıkarmanın yolunu arıyor', { rol: ['gocebe', 'parali', 'iz', 'avci', 'seyyar'] }),
+  I('i44', 'ayısını vuramadığı avı tamamlamak istiyor; yanında iyi nişancı arıyor', { rol: ['avci', 'iz', 'oduncu'] }),
+  I('i45', 'gemisine yeni bir ad koymak istiyor, eskisini söyleyen herkesi tersliyor', { rol: ['kaptan'] }),
+  I('i46', 'çürük iskeleyi onartmadığı sürece vergi vermemekte direniyor', { yer: DENIZ }),
+  I('i47', 'kendi simyasıyla ekmeği bayatlamaz yapmaya uğraşıyor, denek arıyor', { rol: ['simyaci', 'buyucu', 'cadi'] }),
+  I('i48', 'unuttuğu büyü sözünü hatırlatacak eski defterini arıyor', { rol: ['buyucu', 'cadi', 'kahin'] }),
+  I('i49', 'kehaneti bir kez olsun tutsun istiyor; tutturmak için olayları eliyle ayarlıyor', { rol: ['kahin'] }),
+  I('i50', 'tahsil ettiği paraları geri dağıtmadan içindeki huzursuzluğu susturmanın yolunu arıyor', { rol: ['tahsildar'] }),
+  I('i51', 'kavgasız emekli olmak için yerine geçecek birini yetiştirmek istiyor', { rol: ['komutan', 'sovalye', 'parali', 'muhafiz'] }),
+  I('i52', 'meydana kendi heykelini diktirmek istiyor, parasını ödeyen çıkmıyor', { rol: ['soylu', 'kral', 'tuccar'] }),
+  I('i53', 'güldüremediği tek adam olan {oteki:i} güldürmek istiyor', { rol: ['sakaci', 'dansci', 'ozan'], bag: 'komşu' }),
+  I('i54', 'balkona her sabah bırakılan cevizleri kimin getirdiğini öğrenmek istiyor'),
+  I('i55', 'ayağındaki nasırı söyleyen kâhinin başka ne bildiğini merak ediyor'),
+  I('i56', 'eski komutanının son mektubunu sahibine elden teslim edecek birini arıyor', { rol: ['parali', 'muhafiz', 'hanci', 'dede'] }),
+  I('i57', 'kimsenin yüzmediği gölün dibinde ne olduğunu gözüyle görmek istiyor', { biyom: ['ova', 'orman', 'dag', 'bataklik'] }),
+  I('i58', 'sofrasına bir yabancı oturtmadan yemek yemiyor; uzak diyar hikâyesi istiyor'),
+  I('i59', 'topladığı yedi kaval parçasının sekizincisini arıyor'),
+  I('i60', 'adını bir dağa, geçide ya da hiç olmazsa bir çeşmeye verdirmek istiyor'),
+  I('i61', 'sakladığı tohumları ekecek güvenli bir avlu arıyor'),
+  I('i62', 'yıllardır tek kazanamadığı dama oyununda {oteki:i} yenmek istiyor', { bag: 'dost' }),
+  I('i63', 'bir gecede ağaran saçının sebebini söyleyecek birini arıyor'),
+  I('i64', '{oteki:e} verdiği sözü tutmak için bahara kadar bir çift öküz bulmalı', { bag: 'akraba', rol: ['ciftci', 'koylu'] }),
+  I('i65', 'fenerin söndüğü gece ne gördüğünü yazıya döktürmek istiyor', { yer: DENIZ }),
+  I('i66', 'duvarında asılı kırık kılıcın gerçek sahibini arıyor'),
+];
+
+// ---------------------------------------------------------------- sırlar (derde bağlı olanlar DERTLER içinde)
+const S = (id, metin, ipucu, k = {}) => ({ id, metin, ipucu, ...k });
+export const SIRLAR = [
+  S('s01', '{kisi} okuma bilmiyor; yıllardır mektupları uydurarak okuyor.', 'Kâğıdı ters tuttuğu olmuş.', { rol: ['katip', 'hanci', 'tuccar', 'muhafiz'] }),
+  S('s02', '{kisi:in} takma bacağının içinde bir kese gümüş duruyor.', 'Yürürken şıngırdıyor.'),
+  S('s03', '{kisi} gerçek adını kullanmıyor; o adın sahibi yolda hastalanıp ölen bir yolcuydu.', 'Adıyla seslenince bir an geç bakıyor.'),
+  S('s04', '{kisi} geceleri uykusunda yürüyüp komşuların kapılarını tebeşirle işaretliyor.', 'Parmak uçları sabahları beyaz.'),
+  S('s05', '{kisi} ordudan kaçtı; kolundaki dağlama izini yanık diye anlatıyor.', 'Boru sesi duyunca ayağa fırlıyor.'),
+  S('s06', '{kisi:in} her ay gizlice para gönderdiği biri zindanda.', 'Ay başında bir ulakla arka kapıda konuşuyor.'),
+  S('s07', '{kisi} kuyuya düşen altın yüzüğü buldu ve geri vermedi.', 'Cebini sık sık yokluyor.'),
+  S('s08', '{kisi:in} sattığı şifalı suyun aslı çeşme suyu; yine de iyileşenler var ve buna kendisi de şaşıyor.', 'Şişeleri gün doğmadan çeşmede dolduruyor.', { rol: ['sifaci', 'seyyar', 'rahip', 'simyaci'] }),
+  S('s09', '{kisi} eşkıyalara kimin yola ne zaman çıkacağını satıyor.', 'Yolculara fazla soru soruyor.', { rol: ['hanci', 'seyyar', 'muhafiz', 'dilenci', 'balikci'] }),
+  S('s10', '{kisi:in} bodrumunda bir yıldır yaşayan bir ifrit yavrusu var; kömürle besliyor.', 'Kömürü iki hanelik alıyor.'),
+  S('s11', '{kisi} rakibinin ununa kül karıştırdı ve suç değirmenciye kaldı.', 'Değirmen lafı açılınca konuyu değiştiriyor.', { rol: ['asci', 'tuccar', 'hanci', 'ciftci'] }),
+  S('s12', '{kisi} yıllar önce bir düelloda hile yaptı; yendiği adamın kılıcı hâlâ evinde.', 'Kılıç sorulunca hikâye her seferinde değişiyor.', { rol: ['sovalye', 'komutan', 'soylu', 'parali'] }),
+  S('s13', '{kisi:in} soyluluk beratı sahte; mührü bir patatese oyulmuş.', 'Aile armasını iki ayrı biçimde çiziyor.', { rol: ['soylu', 'elci', 'sovalye'] }),
+  S('s14', '{kisi} tahsil defterine her ay birkaç haneyi ölmüş yazıp onları vergiden kurtarıyor.', 'Defterindeki ölüler çarşıda geziyor.', { rol: ['tahsildar', 'katip', 'kadi'] }),
+  S('s15', '{kisi} büyü yapamıyor; gösterileri çakmak taşı, kükürt ve iyi zamanlama.', 'Cüppesinden kükürt kokusu geliyor.', { rol: ['buyucu', 'kahin', 'cadi'] }),
+  S('s16', '{kisi} tapınaktaki kutsal emaneti rehine koydu, yerine tavuk kemiği yerleştirdi.', 'Emanetin sandığını kimseye açtırmıyor.', { rol: ['rahip', 'kesis'] }),
+  S('s17', '{kisi} yasaklanmış Ters Güneş topluluğuna üye.', 'Öğle vakti gölgede kalmaya özen gösteriyor.', { rol: ['katip', 'koylu', 'tarikat', 'demirci', 'mezarci', 'nine'] }),
+  S('s18', '{kisi} gömdüğü tabutlardan birinin boş olduğunu biliyor; dolduran parayı o aldı.', 'Bir mezarın başında hiç oyalanmıyor.', { rol: ['mezarci'] }),
+  S('s19', '{kisi:in} geminin seyir defterinde olmayan bir adası var; iki yılda bir oraya gidiyor.', 'Dönüşte tayfasına üç gün izin verip konuşmayı yasaklıyor.', { rol: ['kaptan', 'denizci'] }),
+  S('s20', '{kisi} madende bir damar buldu ve üstünü eliyle kapattı.', 'Kazmasında başka kimsede olmayan mavi bir toz var.', { rol: ['madenci'], yer: DAG }),
+  S('s21', '{kisi} köydeki herkesin mektubunu buharda açıp okuyor.', 'Kimseye söylenmemiş haberlere şaşırmıyor.', { rol: ['hanci', 'katip', 'elci', 'nine'] }),
+  S('s22', '{kisi:in} övündüğü ayı postunu pazardan satın aldı.', 'Ayının nereden vurulduğunu soran olursa öksürüyor.', { rol: ['avci', 'iz', 'oduncu'] }),
+  S('s23', '{kisi} yazdığı türküleri yaşlı bir dilsiz kadının mırıltılarından çalıyor.', 'Her yeni türküden önce aynı sokağa giriyor.', { rol: ['ozan', 'dansci', 'sakaci'] }),
+  S('s24', '{kisi} dövdüğü kılıçların içine ucuz demir koyuyor.', 'Kılıcını denemek isteyenleri savuşturuyor.', { rol: ['demirci'] }),
+  S('s25', '{kisi} aslında hiç dilenmeye muhtaç değil; nehir kıyısında iki katlı evi var.', 'Ayakları paçavralarına göre fazla temiz.', { rol: ['dilenci'] }),
+  S('s26', '{kisi} kendi çaldığı malı ertesi gün sahibine “buldum” diye getirip ödül alıyor.', 'Kayıp eşyaları şaşılacak çabuklukta buluyor.', { rol: ['hirsiz', 'seyyar', 'dilenci'] }),
+  S('s27', '{kisi} düşman beyliğin casusu; raporlarını çamaşır ipine astığı renklerle veriyor.', 'Kuru çamaşırı iki kez asıyor.', { rol: ['casus', 'terzi', 'seyyar', 'dansci'] }),
+  S('s28', '{kisi:in} yazdığı tarih kitabında {yer:in} kurucusu aslında bir koyun hırsızı; o sayfaları saklıyor.', 'Kurucunun adı geçince gülmemek için dudağını ısırıyor.', { rol: ['katip', 'rahip', 'haritaci'] }),
+  S('s29', '{kisi} çizdiği haritalara kasıtlı olarak olmayan bir köprü koyuyor ve o köprüyü gören biri çıktı.', 'Nehri geçtiğini söyleyen yolcuyu görünce benzi attı.', { rol: ['haritaci'] }),
+  S('s30', '{kisi:in} cebindeki taş geceleri {oteki:in} sesiyle konuşuyor.', 'Uyumadan önce taşı kalın bir bezle sarıyor.', { bag: 'dost' }),
+  S('s31', '{kisi} {oteki:e} âşık ve ona imzasız şiirler bırakıyor.', 'Parmaklarında hep mürekkep var.', { bag: 'sevdiği' }),
+  S('s32', '{kisi}, {oteki:in} öldü sandığı ağabeyinin yaşadığını biliyor ve susmak için para alıyor.', '{oteki:in} yanında o konu açılınca kalkıp gidiyor.', { bag: 'komşu' }),
+  S('s33', '{kisi} ile {oteki} yıllar önce bir yabancının kesesini bölüştü; yabancı şimdi geri dönüyor.', 'İkisi aynı anda yola bakıyor.', { bag: 'ortak' }),
+  S('s34', '{kisi}, {oteki:in} en iyi koyununu yanlışlıkla pişirip kurtlara suç attı.', 'Kurt lafı geçince fazla hararetli konuşuyor.', { rol: ['asci', 'hanci', 'koylu', 'ciftci'], oteki: ['coban', 'ciftci', 'koylu'], bag: 'komşu' }),
+  S('s35', '{kisi:in} tuttuğu günlükte {oteki:in} her adımı saatiyle yazılı.', 'Penceresinin önünden hiç ayrılmıyor.', { bag: 'komşu' }),
+  S('s36', '{kisi:in} bahçesindeki korkuluk her dolunayda yer değiştiriyor; kimse fark etmesin diye sabah erkenden geri dikiyor.', 'Dolunaydan sonra ayakkabıları çamurlu.', { rol: ['ciftci', 'koylu', 'nine', 'dede'] }),
+  S('s37', '{kisi} konuşan bir sazan yakaladı, pişiremedi, evde fıçıda saklıyor.', 'Evinden geceleri tartışma sesi geliyor.', { biyom: ['kiyi', 'bataklik', 'ova', 'orman'] }),
+  S('s38', '{kisi} uyurken gölgesi kalkıp işe gidiyor; gölgenin kazandığı parayı o harcıyor.', 'Bazı günler öğle vakti gölgesi yok.'),
+  S('s39', '{kisi} elini sürdüğü paranın sahte olup olmadığını tadından anlıyor ve bunu saklıyor.', 'Bozuk parayı alınca dudağına götürüyor.', { rol: ['tuccar', 'hanci', 'seyyar', 'tahsildar'] }),
+  S('s40', '{kisi} geçen kışki yangını söndürmeye gitmedi; o sırada yanan evden bir sandık taşıyordu.', 'O geceyi anlatırken yerini iki kez farklı söyledi.'),
+  S('s41', '{kisi} tek başına çıktığı devriyede eşkıya reisiyle satranç oynuyor.', 'Devriyeden şarap kokarak ve keyifli dönüyor.', { rol: ['muhafiz', 'komutan', 'sovalye'] }),
+  S('s42', '{kisi} zinciri sökülmüş bir kaçak; onu arayanların ilanı bir kasaba ötede asılı.', 'Bileklerini hiç açmıyor.', { rol: ['parali', 'madenci', 'demirci', 'kole', 'oduncu'] }),
+  S('s43', '{kisi:in} yumurtladığı söylenen altın kazı yok; altınlar eski bir mezardan geliyor.', 'Kazı kimse görmedi.', { rol: ['ciftci', 'nine', 'dede', 'koylu'] }),
+  S('s44', '{kisi} oruç günlerinde minberin altında sucuk saklıyor.', 'Cüppesinde sarımsak kokusu var.', { rol: ['rahip', 'kesis'] }),
+  S('s45', '{kisi} annesine yazıyormuş gibi her hafta kendine mektup yolluyor; annesi yıllar önce öldü.', 'Gelen mektubu açmadan cebine koyuyor.'),
+  S('s46', '{kisi} kırdığı camın suçunu rüzgâra attı ama sapanı hâlâ cebinde.', 'Cam lafı olunca elini cebine sokuyor.', { cocuk: true }),
+  S('s47', '{kisi} eski sarnıçta yaralı bir yaratık yavrusu besliyor.', 'Sofradan ekmek aşırıyor.', { cocuk: true }),
+  S('s48', '{kisi} büyüklerin gece toplantısını bacadan dinliyor.', 'Bilmemesi gereken adları biliyor.', { cocuk: true }),
+  S('s49', '{kisi} bir yabancıdan aldığı gümüş düdüğü saklıyor; çalınca ormandan cevap geliyor.', 'Boynundaki ipi gömleğinin içine sokuyor.', { cocuk: true }),
+  S('s50', '{kisi} kuyudan gelen sese adını söyledi; ses o günden beri onu soruyor.', 'Su çekme sırasını hep başkasına veriyor.'),
+  S('s51', '{kisi} bir panayır falcısına on yıllık ömrünü sattı, süre bu yaz doluyor.', 'Takvimde günleri çiziyor.'),
+  S('s52', '{kisi} bekçilik ettiği silah deposundan her ay bir mızrak satıyor.', 'Sayım günü hastalanıyor.', { rol: ['muhafiz', 'parali'] }),
+];
+
+// ---------------------------------------------------------------- dertler
+// metin: işin aslı. asamalar: kimse karışmazsa sırayla olanlar. yanlis: kulaktan kulağa dolaşan yanlış hâli.
+const D = (id, metin, asamalar, yanlis, k = {}) => ({ id, metin, asamalar, yanlis, ...k });
+const G = (kim, metin, ipucu) => ({ kim, metin, ipucu }); // derde bağlı sır
+export const DERTLER = [
+  D('d01', '{kisi}, {oteki:e} olan borcunu ödeyemiyor; vade bu ay doluyor.', ['{oteki} kapıya iki adam gönderdi, {kisi} arka pencereden kaçtı.', '{kisi:in} aletlerine el konuldu; artık çalışamıyor.', '{kisi} borca karşılık üç yıllığına {oteki:in} hizmetine girdi.'], '{kisi} zengin ama cimri, parayı döşeğinde saklıyor diyorlar.', { bag: 'alacaklı', oteki: ['tuccar', 'soylu', 'hanci', 'tahsildar'], sir: G('oteki', '{oteki} senetteki rakama sonradan bir sıfır ekledi.', 'Senedi kimsenin eline vermiyor.') }),
+  D('d02', '{kisi:in} çocuğu üç gündür kayıp; en son {oteki:in} arabasının arkasında görülmüş.', ['Arama ikinci dereye kadar uzadı, çocuğun tek ayakkabısı bulundu.', '{kisi} elinde baltayla {oteki:in} kapısına dayandı.', 'Aramalar bırakıldı. {kisi} her akşam yola bir fener koyuyor.'], 'Çocuğu kurt kaptı diyorlar.', { bag: 'komşu', oteki: ['seyyar', 'tuccar', 'koylu', 'ciftci', 'oduncu'], sir: G('oteki', '{oteki} çocuğun arabasına gizlenip kaçtığını yolda fark etti; bir mal kaçırdığı anlaşılmasın diye susuyor.', 'Arabasında küçük bir tahta at var.') }),
+  D('d03', '{oteki:in} dükkânından gümüş çalındı; çalan {kisi}.', ['{oteki} hırsız diye yanlış adamı gösterdi, kalabalık toplandı.', 'Yanlış adam dövüldü ve kasabadan sürüldü.', '{kisi} gümüşü eritip sattı; {oteki} dükkânı kapatmak üzere.'], 'Gümüşü yoldan geçen göçebeler aldı deniyor.', { bag: 'komşu', rol: ['hirsiz', 'dilenci', 'koylu', 'parali', 'sakaci'], oteki: ['tuccar', 'demirci', 'hanci'], sir: G('kisi', '{kisi}, {oteki:in} gümüşünü çaldı ve ocağının altına gömdü.', 'Ocağının taşlarından biri yeni sıvanmış.') }),
+  D('d04', '{yer:in} kuyusundan acı su geliyor; {kisi} sebebin {oteki:in} atıkları olduğunu söylüyor.', ['İki hane hastalandı, {oteki:in} camları taşlandı.', 'Hayvanlar ölmeye başladı.', 'Kuyu kapatıldı; su yarım günlük yoldan taşınıyor.'], 'Kuyuyu bir cadı lanetledi diyorlar.', { bag: 'düşman', yer: ['koy', 'kasaba', 'sehir', 'kale'], oteki: ['demirci', 'simyaci', 'tuccar', 'cadi'] }),
+  D('d05', '{kisi} ile {oteki} ortak sınır taşı yüzünden birbirinin tarlasına su vermiyor.', ['Gece biri sınır taşını iki adım kaydırdı.', 'Kavgada {oteki:in} kolu kırıldı.', 'İki aile de silahlandı; hasat tarlada çürüyor.'], '{kisi} ile {oteki} aslında gizli bir hazine için kavga ediyor deniyor.', { bag: 'düşman', rol: ['ciftci', 'koylu', 'coban', 'dede', 'nine'], oteki: ['ciftci', 'koylu', 'coban', 'dede'] }),
+  D('d06', 'Geceleri sürüden koyun eksiliyor; {kisi} kurt diyor, {oteki} izlerin iki ayaklı olduğunu görmüş.', ['Bir gecede yedi koyun birden gitti.', 'Çoban köpeği boğazlanmış bulundu.', 'Sürü satıldı; iz bu kez evlerin arasına giriyor.'], '{oteki} sarhoşken gördüğünü anlatıyor, inanma diyorlar.', { yer: ['koy', 'kamp', 'kasaba'], rol: ['coban', 'ciftci', 'koylu'] }),
+  D('d07', '{oteki} ateşli hastalığa yakalandı; {kisi} ilacın yalnız bataktaki siyah sazdan çıktığını biliyor.', ['{oteki:in} ateşi yükseldi, sayıklarken birinin adını söylüyor.', 'Hastalık iki komşuya daha bulaştı.', '{oteki} öldü; hastalık çarşıya yayılıyor.'], 'Hastalığı son gelen yabancılar getirdi deniyor.', { bag: 'kardeş', rol: ['sifaci', 'nine', 'rahip', 'koylu', 'balikci', 'avci'] }),
+  D('d08', 'Tahsildar {kisi} vergiyi iki katına çıkardı; {oteki} haneleri ödememeye çağırıyor.', ['{oteki:in} ambarına mühür vuruldu.', '{oteki} zincire vuruldu.', 'Kalabalık tahsil evini yaktı; askerler yolda.'], 'Vergiyi hükümdar artırdı, {kisi:in} elinden bir şey gelmez diyorlar.', { bag: 'düşman', yer: ['koy', 'kasaba', 'sehir', 'liman', 'maden'], rol: ['tahsildar'], sir: G('kisi', '{kisi} fazladan topladığı vergiyi kendi küpüne koyuyor.', 'Resmî makbuzları hiç vermiyor.') }),
+  D('d09', '{kisi} ile {oteki} evlenmek istiyor; iki aile de düğünü engellemek için söz birliği etmiş.', ['{kisi} eve kilitlendi.', '{oteki} gece pencereye tırmanırken düşüp bacağını kırdı.', 'İkisi habersiz gitti; aileler birbirini suçluyor.'], '{oteki} para için evlenmek istiyor deniyor.', { bag: 'sevdiği', rol: ['koylu', 'ciftci', 'balikci', 'katip', 'ozan', 'demirci', 'muhafiz'], oteki: ['koylu', 'tuccar', 'dansci', 'asci', 'coban', 'sifaci'] }),
+  D('d10', 'Meydandaki yaşlı çınarın kökünden kemik çıktı; {kisi} kazılsın diyor, {oteki} ağaca dokunanın öleceğini.', ['Kazmayı ilk vuran adam o gece konuşma yetisini yitirdi.', 'Kökler yakındaki evin duvarını yardı.', 'Ağaç bir gecede kurudu; altından bir merdiven iniyor.'], '{oteki} kemiklerin yerini zaten biliyordu, gömen onun dedesi diyorlar.', { yer: ['koy', 'kasaba', 'sehir'], oteki: ['nine', 'dede', 'rahip', 'kahin'] }),
+  D('d11', '{kisi:in} ununa fare zehri karışmış; kimin koyduğunu {oteki} gördü ama korkuyor.', ['Fırından ekmek yiyen üç kişi yatağa düştü.', '{kisi:in} dükkânı taşlandı.', '{kisi} linç korkusuyla gece kaçtı; kasabada ekmek yok.'], 'Zehri {kisi} paradan kısmak için kendi karıştırdı deniyor.', { bag: 'komşu', rol: ['asci', 'hanci'] }),
+  D('d12', '{kisi} dövdüğü kapı menteşelerinin geceleri kendiliğinden açıldığını fark etti; {oteki:in} evi soyuldu.', ['İki ev daha soyuldu, kapılarda zorlama izi yok.', '{oteki}, {kisi:i} hırsızlıkla suçladı.', 'Bütün menteşeler söküldü; demirden geri kalanlar da mırıldanmaya başladı.'], '{kisi} her kapının anahtarını kendine de yapıyormuş.', { bag: 'komşu', rol: ['demirci'], sir: G('kisi', '{kisi} menteşeleri eski bir mezarlık çitinden söktüğü demirle dövdü.', 'Örsünün yanında üstü yazılı paslı bir parmaklık duruyor.') }),
+  D('d13', '{yer:de} herkes aynı rüyayı görüyor: {kisi} kapı kapı gezip anahtar istiyor. {oteki} uyanıkken de anahtarını verdi.', ['{oteki:in} evine bir daha kimse giremedi, içeriden ışık geliyor.', 'Dört kişi daha anahtarını verdi.', 'Bir sabah bütün kilitler açık bulundu; {kisi} hiçbir şey hatırlamıyor.'], '{kisi} kara büyü öğrenmiş diyorlar.', { bag: 'komşu' }),
+  D('d14', '{kisi:in} panayır için büyüttüğü dev kabak çalındı; {oteki} aynı hafta dev bir kabak sergiliyor.', ['{kisi} kabağı tanımak için tanık topluyor.', 'Kabak kavgası meydanda yumruklaşmaya döndü.', 'Kabak parçalandı; içinden çıkanı kimse sahiplenmiyor.'], '{oteki} kabağı büyüyle şişirmiş deniyor.', { bag: 'düşman', yer: ['koy', 'kasaba'], rol: ['ciftci', 'koylu', 'nine', 'dede'], oteki: ['ciftci', 'koylu', 'dede', 'nine'], sir: G('oteki', '{oteki} kabağı gece el arabasıyla götürdü, tekeri hâlâ kırık.', 'Avlusunda kırık tekerli bir el arabası var.') }),
+  D('d15', '{kisi:in} aldığı yeni eş adayı olan yabancı aslında dolandırıcı; bunu yalnız {oteki} biliyor.', ['{kisi} düğün için evini satışa çıkardı.', 'Yabancı parayı emanet aldı.', 'Yabancı gitti; {kisi} evsiz ve {oteki:e} “neden söylemedin” diyor.'], '{oteki} kıskandığı için araya giriyor diyorlar.', { bag: 'dost', rol: ['dede', 'nine', 'hanci', 'tuccar', 'demirci'] }),
+  D('d16', 'Kervan yolu kapandı: geçidi tutan bir haraççı var ve {kisi:in} malı {oteki:in} depozitosuyla orada bekliyor.', ['Haraç ikiye katlandı.', 'Kervancılardan biri dayak yiyip döndü.', 'Yol tamamen terk edildi; çarşıda tuz ve demir bitti.'], 'Haraççı dedikleri {kisi:in} kendi adamı deniyor.', { bag: 'ortak', yer: ['kasaba', 'sehir', 'han', 'kale', 'kamp'], rol: ['tuccar', 'seyyar', 'hanci'] }),
+  D('d17', 'Muhafız {kisi} haraç topluyor; {oteki} vermeyi reddetti.', ['{oteki:in} tezgâhı gece devrildi.', '{oteki} uydurma bir suçla içeri alındı.', 'Öteki esnaf sessizce ödemeye razı oldu; haraç haftalık oldu.'], '{oteki} kaçak mal sattığı için başı dertte diyorlar.', { bag: 'düşman', yer: ['kasaba', 'sehir', 'kale', 'liman'], rol: ['muhafiz'], oteki: ['tuccar', 'hanci', 'seyyar', 'demirci', 'balikci'] }),
+  D('d18', '{kisi} ile {oteki} babalarından kalan dükkânı bölüşemiyor.', ['Dükkânın ortasına ip gerildi.', 'Biri öbürünün yarısındaki malı kırdı.', 'Dükkân yok pahasına bir yabancıya satıldı.'], 'Babaları ölmeden dükkânı {kisi:e} bağışlamıştı deniyor.', { bag: 'kardeş', rol: ['demirci', 'tuccar', 'asci', 'hanci'], sir: G('oteki', '{oteki} babasının gerçek vasiyetini yaktı.', 'Vasiyet lafı açılınca ocağa bakıyor.') }),
+  D('d19', 'Gece denizden çan sesi geliyor; {kisi:in} teknesi dönmedi, {oteki} aramaya çıkmak istemiyor.', ['Teknenin yelkeni kıyıya vurdu, düğümleri elle çözülmüş.', 'İki tekne daha açılmayı reddetti; balık yok.', 'Kayıp tekne limana boş ve kupkuru girdi.'], '{kisi:in} teknesi borçtan kaçmak için başka limana gitti deniyor.', { bag: 'akraba', yer: DENIZ, oteki: ['kaptan', 'denizci', 'balikci'] }),
+  D('d20', 'Fenerci ışığı yakmıyor; {kisi} kayalıkta enkaz toplayanın {oteki} olduğunu düşünüyor.', ['Bir yük gemisi kayaya oturdu.', 'Tüccarlar limana uğramamaya başladı.', 'Koya cesetler vurdu; hükümdarın donanması geliyor.'], 'Fener yağı bittiği için yanmıyor diyorlar.', { bag: 'düşman', yer: DENIZ, sir: G('oteki', '{oteki} fener bekçisine karanlık geceler için para veriyor.', 'Evinde denizden çıkma ipek toplar var.') }),
+  D('d21', 'Maden galerisinden tırnak sesi geliyor; {kisi} inmeyi reddediyor, {oteki} kovmakla tehdit ediyor.', ['Gece vardiyasından bir adam eksik çıktı.', 'Payandalar içeriden sökülmüş bulundu.', 'Galeri çöktü; ses artık evlerin altından geliyor.'], '{kisi} tembellikten uyduruyor deniyor.', { bag: 'düşman', yer: DAG, rol: ['madenci'], oteki: ['tahsildar', 'muhafiz', 'tuccar'] }),
+  D('d22', 'Kale kilerindeki erzak hesapla tutmuyor; {kisi} sayımı {oteki:in} tuttuğunu söylüyor.', ['Askerlerin tayını yarıya indi.', 'Nöbetçiler kavga çıkardı, biri yaralandı.', 'Garnizonun yarısı gece firar etti.'], 'Erzağı fareler yiyor diyorlar.', { bag: 'düşman', yer: ['kale'], rol: ['komutan', 'sovalye', 'muhafiz'], sir: G('oteki', '{oteki} erzağı köylülere satıyor.', 'Çizmeleri maaşıyla alınmayacak kadar iyi.') }),
+  D('d23', '{kisi} tapınağın adak paralarının eksildiğini gördü; sandığın anahtarı yalnız {oteki:de}.', ['{kisi} suçlandı ve ayinden kovuldu.', 'Tapınağın yağı alınamadı, kutsal ateş söndü.', '{oteki} kalan parayla kayboldu.'], 'Parayı {kisi} kendi cebine attı deniyor.', { bag: 'ustası', yer: ['tapinak', 'kasaba', 'sehir'], rol: ['kesis', 'rahip', 'cocuk', 'katip'], oteki: ['rahip', 'kahin'] }),
+  D('d24', 'Kamptaki atların yelesi sabahları örülü bulunuyor; {kisi} göç vakti geldi diyor, {oteki} kalmakta diretiyor.', ['Atlar su içmeyi bıraktı.', 'Kamp ikiye bölündü.', 'Bir sabah atların hepsi gitmişti, izleri dairede bitiyor.'], '{oteki} burada gömü bulduğu için ayrılmıyor diyorlar.', { bag: 'akraba', yer: ['kamp'], rol: ['gocebe', 'iz', 'avci'] }),
+  D('d25', 'Hana her gece saat ikide aynı yolcu gelip oda istiyor; {kisi} vermiyor, {oteki} parasını aldı.', ['Yolcunun oturduğu sandalye ertesi gün küflendi.', 'Alt kattaki oda kendiliğinden kilitlendi.', 'Han defterinde herkesin adının yanına bir oda numarası yazılmış.'], 'Gece gelen yolcu {kisi:in} eski alacaklısıymış.', { bag: 'ortak', yer: ['han'], rol: ['hanci', 'asci'] }),
+  D('d26', '{kisi:in} büyü denemesi tuttu: {oteki:in} evindeki bütün eşyalar bir karış havada duruyor.', ['Eşyalar tavana dayandı.', 'Komşu evin sofrası da havalandı.', '{oteki:in} evi temelinden yarım arşın kalktı.'], '{oteki} bunu kendi yaptı, seyirlik para topluyor diyorlar.', { bag: 'komşu', rol: ['buyucu', 'cadi', 'simyaci'] }),
+  D('d27', '{yer:de} yalnız {oteki:in} tarlasına yağmur yağıyor; {kisi} bulutun satın alındığını söylüyor.', ['Komşular geceleri {oteki:in} hendeğini yardı.', 'Bulut alçaldı, o tarlada göz gözü görmüyor.', 'Bulut boşaldı; dere taştı, iki ev gitti.'], '{kisi} kuraklıktan aklını oynattı deniyor.', { bag: 'düşman', yer: ['koy', 'kasaba'], rol: ['ciftci', 'koylu', 'coban'], oteki: ['ciftci', 'dede', 'koylu'] }),
+  D('d28', 'Kazı sırasında çıkan küpün başında {kisi} ile {oteki} nöbet tutuyor; ikisi de öbürü uyusun diye bekliyor.', ['Dördüncü uykusuz gecede {oteki} olmayan insanlarla konuşmaya başladı.', 'Bıçaklar çekildi.', 'Küp açıldı: içi boş, ikisi birbirini hırsız sanıyor.'], 'Küpte hükümdarın tacı varmış.', { bag: 'ortak' }),
+  D('d29', '{kisi}, {oteki:e} yıllar önce verdiği yeminle bağlı; {oteki} şimdi ondan birinin canını istiyor.', ['{kisi} bıçağını biletti, kimseyle konuşmuyor.', '{oteki} süre verdi: yeni aya kadar.', '{kisi} yeminini bozdu; gece evi ateşe verildi.'], '{kisi} ile {oteki} eski dosttur, aralarından su sızmaz deniyor.', { bag: 'alacaklı', rol: ['parali', 'demirci', 'avci', 'hanci', 'kasap'], oteki: ['soylu', 'tuccar', 'komutan', 'tarikat'] }),
+  D('d30', '{kisi:in} konuşan kargası {oteki:in} sırlarını meydanda bağırıyor.', ['Karga borç miktarını herkese duyurdu.', '{oteki} kargayı vurmaya kalktı, bir pencere gitti.', 'Karga başka evlerin de sırlarını söylemeye başladı; kimse penceresini açmıyor.'], 'Kargaya laf öğreten {kisi:in} kendisi deniyor.', { bag: 'komşu', sir: G('oteki', '{oteki} geceleri evine bir yabancıyı alıyor; karga bunu gördü.', 'Kanatlı görünce perdeyi çekiyor.') }),
+  D('d31', 'Öksüz {kisi} her gece mezarlığa ekmek götürüyor; {oteki} peşinden gidince ekmeği alan bir el görmüş.', ['{kisi} artık iki somun götürüyor.', '{oteki} mezarlıktan saçı ağarmış döndü.', '{kisi} gece dönmedi; mezarın yanında taze bir çukur var.'], '{kisi} ekmeği kaçak saklanan bir akrabasına götürüyor deniyor.', { bag: 'komşu', yer: ['koy', 'kasaba'], rol: ['cocuk'], oteki: ['mezarci', 'muhafiz', 'nine', 'dede', 'koylu'] }),
+  D('d32', 'Simyacının dumanı yüzünden {yer:de} tavuklar taş yumurtluyor; {kisi} zarar ödesin diyor, {oteki} tezgâhını kapatmıyor.', ['Taş yumurtalardan biri çatladı.', 'Çatlaktan çıkan şey kümesleri boşaltıyor.', 'Duman süt veren hayvanlara da geçti.'], '{kisi} zaten tavuk beslemiyor, para sızdırıyor deniyor.', { bag: 'düşman', rol: ['ciftci', 'koylu', 'nine'], oteki: ['simyaci'] }),
+  D('d33', '{kisi:in} meyhanesinde bir kabadayı bedava yiyip içiyor; {oteki} dövüşmeyi teklif etti, {kisi} masalar kırılmasın diye ikisini de tutuyor.', ['Kabadayı arkadaşlarını da getirdi.', '{oteki} dayak yedi, iki dişi kırıldı.', 'Kabadayılar hanın üst katına yerleşti.'], 'Kabadayı {kisi:in} akrabasıymış, göz yumuyor.', { bag: 'dost', rol: ['hanci', 'asci'], oteki: ['parali', 'demirci', 'oduncu', 'denizci', 'muhafiz'] }),
+  D('d34', 'Haritacı gözüyle bakınca {yer:in} yolu her hafta biraz uzuyor; {kisi} ölçtü, {oteki} zincirle yeniden ölçmeden inanmıyor.', ['Sabah çıkan araba gece yarısı varabildi.', 'Ulaklar gelmemeye başladı.', 'Yola çıkan üç kişi henüz varamadı; arkalarından hâlâ görülüyorlar.'], '{kisi} ölçü ipini kısalttı deniyor.', { bag: 'dost', rol: ['haritaci', 'katip', 'iz'] }),
+  D('d35', '{kisi} dua ederken tavandan bal damlamaya başladı; {oteki} şişeleyip satıyor.', ['Hacılar akın etti, fiyat üçe çıktı.', 'Balın tadı tuza döndü.', 'Tavan çöktü: içeride dev bir kovan var ve arılar avuç büyüklüğünde.'], 'Balı {oteki} geceleri tavana kendi döküyor deniyor.', { bag: 'ortak', yer: ['tapinak', 'koy', 'kasaba'], rol: ['rahip', 'kesis', 'nine'], oteki: ['seyyar', 'tuccar', 'hanci'] }),
+  D('d36', '{kisi:in} ustalıkla yonttuğu kukla her sabah başka yerde; {oteki:in} çocuğu onunla konuştuğunu söylüyor.', ['Kukla {oteki:in} evinde sofraya oturmuş bulundu.', 'Çocuk yalnız kuklanın sesiyle konuşuyor.', 'Kukla yürüyerek çıktı; çocuk arkasından gidecek diye bağlı tutuluyor.'], 'Kuklayı şakacı komşular taşıyor deniyor.', { bag: 'komşu', rol: ['dede', 'oduncu', 'sakaci', 'demirci'], cocuklu: true }),
+  D('d37', '{kisi} savaştan dönen kişinin kendi kardeşi {oteki} olmadığına emin; herkes onu kucaklıyor.', ['Gelen adam aile sandığının yerini sordu.', 'Ev tapusu üstüne geçti.', 'Gerçek kardeşten bir mektup geldi; adam gece {kisi:in} odasına giriyor.'], '{kisi} mirası paylaşmak istemediği için kardeşini tanımıyor diyorlar.', { bag: 'kardeş' }),
+  D('d38', 'Ormanın ağaçları her gece tarlaya bir sıra yaklaşıyor; {kisi} baltayla karşı çıkıyor, {oteki} anlaşma yapılmalı diyor.', ['Kesilen ağacın yerinde sabah üç fidan bitti.', 'Ağaçlar ilk evin avlusuna girdi.', 'Bir hane boşaltıldı, içinden meşe çıkıyor.'], '{oteki} ormanı kendi büyütüyor, toprağı ucuza kapatacak deniyor.', { bag: 'düşman', biyom: ['orman'], rol: ['oduncu', 'ciftci', 'koylu'], oteki: ['nine', 'dede', 'cadi', 'sifaci'] }),
+  D('d39', 'Kum her gece {kisi:in} evini biraz daha örtüyor, yan evlere dokunmuyor; {oteki} bunun bir ceza olduğunu söylüyor.', ['Zemin kat tamamen kumda kaldı.', 'Kumun içinden eski eşyalar yüzeye çıkıyor.', 'Ev gömüldü; kum şimdi {oteki:in} kapısında.'], '{kisi} mezar soyduğu için kum peşinde diyorlar.', { bag: 'komşu', biyom: ['col'] }),
+  D('d40', 'Kar altında donmuş bir haberci bulundu; {kisi} çantasındaki mektubu okudu, {oteki} yakılmasını istiyor.', ['Haberciyi aramaya atlılar geldi.', '{kisi:in} evi arandı.', 'Atlılar mektubu bulana kadar kimsenin çıkmasını yasakladı.'], 'Haberciyi donmadan önce soymuşlar deniyor.', { bag: 'akraba', biyom: ['kar', 'dag'] }),
+  D('d41', 'Bataklıktan çıkan ışıklar {oteki:i} adıyla çağırıyor; {kisi} onu geceleri yatağa bağlıyor.', ['İp kemirilmiş bulundu.', '{oteki} sabah dizine kadar çamurla döndü ve aç değil.', '{oteki} gitti; ışıklar şimdi {kisi:in} adını söylüyor.'], '{kisi} eşini kıskandığı için bağlıyor diyorlar.', { bag: 'evli', biyom: ['bataklik'] }),
+  D('d42', 'Kül fırtınası ambarın çatısını açtı; kalan tahılı {kisi} dağıtmak, {oteki} satmak istiyor.', ['Fiyat dörde katlandı.', 'Ambar gece yağmalandı, bekçi yaralandı.', 'Açlık başladı; haneler yola düşüyor.'], 'Ambar zaten boştu, ikisi de rol kesiyor deniyor.', { bag: 'düşman', biyom: ['kul', 'lav'], rol: ['rahip', 'ciftci', 'muhafiz', 'koylu', 'nine'], oteki: ['tuccar', 'soylu', 'ciftci'] }),
+  D('d43', 'Soylu {kisi}, {oteki:in} evinin yerine av köşkü yaptırmak istiyor.', ['Kapıya taşınma emri çivilendi.', 'Irgatlar çatıyı sökmeye başladı.', 'Ev yıkıldı; {oteki} elinde nacakla köşkün temelinde bekliyor.'], '{oteki} iyi para aldı, fazlası için direniyor diyorlar.', { bag: 'düşman', yer: ['sehir', 'kasaba', 'kale'], rol: ['soylu', 'kral'] }),
+  D('d44', 'Gösteri sırasında {kisi:in} şakasına hükümdarın elçisi bozuldu; kefil olan {oteki} de suçlu sayılıyor.', ['İkisine de şehirden çıkma yasağı geldi.', '{oteki:in} malına el konuldu.', 'Duruşma günü belli oldu; istenen ceza dil kesme.'], '{kisi} şakayı başka bir beyden para alıp yaptı deniyor.', { bag: 'dost', yer: ['sehir', 'kale', 'kasaba'], rol: ['sakaci', 'ozan', 'dansci'] }),
+  D('d45', 'Simyacı çırağı {kisi} ustasının iksirini döktü; meydandaki taş aslan {oteki:in} tezgâhından balık çalıyor.', ['Aslan artık etle de ilgileniyor.', 'Bekçinin eli ısırıldı.', 'Meydana akşamdan sonra kimse çıkamıyor.'], 'Balıkları sokak kedileri götürüyor deniyor.', { bag: 'komşu', yer: ['kasaba', 'sehir', 'liman'], rol: ['cocuk', 'katip', 'simyaci'], oteki: ['balikci', 'asci', 'tuccar', 'seyyar'] }),
+  D('d46', '{kisi:in} atölyesine aynı gün iki ayrı taraftan yüz mızrak ucu ısmarlandı; {oteki} hangisine verilirse öbürünün yakacağını söylüyor.', ['İki tarafın adamları da kapıda nöbete durdu.', 'Atölyenin odunluğu tutuşturuldu.', '{kisi} ikisine de eksik teslim etti; iki taraf da hesap sormaya geliyor.'], '{kisi} iki taraftan da peşin alıp kaçacak deniyor.', { bag: 'dost', rol: ['demirci'] }),
+];
+
+// ---------------------------------------------------------------- halkın laf kalıpları
+export const INKAR = ['Öyle bir şey yok, boş yere kurcalama.', 'O gece evdeydim, başka bir şey bilmem.', 'Kim söylediyse bir daha saysın.', 'Ben de duydum, gülüp geçtim.', 'Yabancıların uydurması bunlar.'];
+export const CARPITMA = ['Duyduğuma göre {kisi:in} başının altından çıkmış.', 'Abartıyorlar; {kisi} içip içip anlatıyor.', 'İşin içinde para var, {kisi} de payını almış.', 'O iş çoktan kapandı, {kisi} üstünü örttü.', 'Bence {kisi} gördüğünün yarısını saklıyor.'];
+
+// ---------------------------------------------------------------- bağ türleri: tür, "kim"in bana göre sıfatıdır
+export const BAG_TURLERI = {
+  'kardeş': 'kardeş', 'evli': 'evli', 'düşman': 'düşman', 'dost': 'dost', 'komşu': 'komşu', 'ortak': 'ortak', 'akraba': 'akraba', 'sevdiği': 'seveni', 'seveni': 'sevdiği',
+  'alacaklı': 'borçlu', 'borçlu': 'alacaklı', 'ustası': 'çırağı', 'çırağı': 'ustası', 'çocuğu': 'anne-babası', 'anne-babası': 'çocuğu',
+};
+
+// ---------------------------------------------------------------- dükkânlar: mal = [ad, tür, fiyat (gümüş)]
+const K = (id, rol, adlar, mal, k = {}) => ({ id, rol, adlar, mal, ...k });
+export const DUKKANLAR = [
+  K('demirci', 'demirci', ['Kara Örs', 'Üç Çekiç', 'Kızgın Maşa', 'Eğri Çivi'], [['Kısa kılıç', 'silah', 60], ['Nacak', 'silah', 25], ['Hançer', 'silah', 14], ['Mızrak ucu', 'silah', 8], ['Demir kalkan', 'zirh', 45], ['Zincir yelek', 'zirh', 140], ['Kazma', 'alet', 12], ['Kapan', 'alet', 18], ['Bir avuç çivi', 'alet', 2]]),
+  K('firin', 'asci', ['Sıcak Taş Fırını', 'Yanık Kürek', 'Sabah Fırını'], [['Somun ekmek', 'yiyecek', 1], ['Peksimet torbası', 'yiyecek', 4], ['Cevizli çörek', 'yiyecek', 3], ['Ballı halka', 'yiyecek', 2], ['Kıymalı pide', 'yiyecek', 4], ['Yolluk kete', 'yiyecek', 5], ['Ekşi maya çömleği', 'diger', 6], ['Un çuvalı', 'yiyecek', 9]]),
+  K('meyhane', 'hanci', ['Topal Katır', 'Dibi Delik Fıçı', 'Uyuyan Muhtar', 'Yedinci Kadeh'], [['Bir maşrapa ayran', 'icecek', 1], ['Arpa suyu', 'icecek', 2], ['Kara üzüm şarabı', 'icecek', 6], ['Kelle çorbası', 'yiyecek', 3], ['Güveç', 'yiyecek', 5], ['Döşek (bir gece)', 'diger', 7], ['Ahır yeri (bir gece)', 'diger', 3], ['Sıcak su leğeni', 'diger', 2]], { yer: ['han', 'koy', 'kasaba', 'sehir', 'liman', 'kamp'] }),
+  K('attar', 'sifaci', ['Kuru Dal Attarı', 'Yedi Kavanoz', 'Nanenin Gölgesi'], [['Yara merhemi', 'ilac', 12], ['Ateş düşüren kök', 'ilac', 8], ['Uyku otu', 'ilac', 10], ['Panzehir şişesi', 'ilac', 40], ['Temiz sargı bezi', 'ilac', 3], ['Sülük kavanozu', 'ilac', 9], ['Sivrisinek tütsüsü', 'diger', 4], ['Diş ağrısı karanfili', 'ilac', 2]]),
+  K('bakkal', 'tuccar', ['Her Şey Sandığı', 'Kantarlı Dükkân', 'Dip Köşe'], [['Kaya tuzu', 'yiyecek', 3], ['Kurutulmuş et', 'yiyecek', 6], ['Kandil yağı', 'alet', 4], ['Urgan (on kulaç)', 'alet', 5], ['Çakmak taşı', 'alet', 2], ['Heybe', 'giysi', 9], ['Su tulumu', 'alet', 6], ['Mum (on tane)', 'alet', 3]]),
+  K('terzi', 'terzi', ['İğne Deliği', 'Yamalı Perde', 'Ters Dikiş'], [['Yün pelerin', 'giysi', 16], ['Kalın çorap', 'giysi', 2], ['Kürklü kukuleta', 'giysi', 14], ['Yamalık bez', 'diger', 1], ['Keten gömlek', 'giysi', 7], ['Gizli cepli yelek', 'giysi', 22], ['Bayram kaftanı', 'giysi', 48], ['Kar tozluğu', 'giysi', 6]]),
+  K('sarac', 'sarac', ['Ham Deri', 'Kayış ve Toka', 'Sarı Eyer'], [['Deri yelek', 'zirh', 30], ['Çizme', 'giysi', 18], ['Eyer', 'alet', 55], ['Kemer kesesi', 'diger', 4], ['Sadak', 'alet', 9], ['Kın', 'alet', 6], ['Sapan', 'silah', 3], ['Kolluk', 'zirh', 8]]),
+  K('marangoz', 'marangoz', ['Talaş Evi', 'Üç Ayaklı Tabure', 'Düz Budak'], [['Tahta kalkan', 'zirh', 10], ['Merdiven', 'alet', 8], ['Sopa', 'silah', 2], ['El arabası', 'alet', 24], ['Kilitli sandık', 'diger', 20], ['Fıçı', 'diger', 7], ['Koltuk değneği', 'alet', 4], ['Meşale sapı (beş tane)', 'alet', 2]]),
+  K('yayci', 'avci', ['Gergin Kiriş', 'Kaz Tüyü', 'Uzak Nişan'], [['Kısa yay', 'silah', 30], ['Uzun yay', 'silah', 65], ['Ok demeti', 'silah', 6], ['Tatar yayı', 'silah', 90], ['Yedek kiriş', 'alet', 2], ['Av tuzağı', 'alet', 11], ['Geyik kurusu', 'yiyecek', 5], ['Kurt postu', 'giysi', 20]], { yer: ['koy', 'kasaba', 'sehir', 'kamp', 'kale'] }),
+  K('nalbant', 'nalbant', ['Tek Nal', 'Huysuz Katır Nalbantı', 'Sol Arka'], [['Nal takımı', 'alet', 6], ['Yem torbası', 'yiyecek', 3], ['Yaşlı katır', 'hayvan', 70], ['Binek atı', 'hayvan', 220], ['Dizgin', 'alet', 8], ['At battaniyesi', 'giysi', 7], ['Toynak merhemi', 'ilac', 4]], { yer: ['koy', 'kasaba', 'sehir', 'kale', 'han'] }),
+  K('kuyumcu', 'kuyumcu', ['İnce Terazi', 'Saklı Kese', 'Mavi Camekân'], [['Gümüş yüzük', 'diger', 25], ['Muska kutusu', 'diger', 15], ['Bakır bilezik', 'diger', 6], ['Mühür yüzüğü', 'diger', 60], ['Kehribar boncuk', 'diger', 18], ['Büyüteç', 'alet', 32], ['Gümüş kaplı ayna', 'diger', 28]], { yer: ['kasaba', 'sehir', 'liman'] }),
+  K('rehinci', 'tuccar', ['Geri Alınmayanlar', 'Sessiz Kefil', 'Üç Mühür'], [['Sahibi dönmemiş kılıç', 'silah', 35], ['Tek eldiven', 'giysi', 1], ['Pirinç pusula', 'alet', 27], ['Kilitli günlük', 'diger', 9], ['Kurmalı kuş', 'diger', 45], ['Yarım harita', 'diger', 16], ['Maymuncuk takımı', 'alet', 30]], { yer: ['kasaba', 'sehir', 'liman', 'maden'] }),
+  K('balikhane', 'balikci', ['Ters Ağ', 'Tuzlu Tezgâh', 'Sabah Ağı'], [['Tuzlu balık', 'yiyecek', 3], ['Olta takımı', 'alet', 4], ['Serpme ağ', 'alet', 14], ['Midye torbası', 'yiyecek', 2], ['Balık yağı', 'alet', 3], ['Zıpkın', 'silah', 16], ['Kayık kirası (bir gün)', 'diger', 8]], { yer: ['liman', 'koy', 'kasaba', 'sehir'], biyom: ['kiyi', 'bataklik'] }),
+  K('yelkenci', 'denizci', ['Kanca ve Halat', 'Lodos Ambarı', 'Üçüncü Direk'], [['Kanca ve halat', 'alet', 9], ['Yelken bezi', 'diger', 11], ['Katran kovası', 'alet', 5], ['Deniz feneri camı', 'diger', 24], ['Pirinç dürbün', 'alet', 75], ['Mantar yelek', 'giysi', 10], ['Pala', 'silah', 28]], { yer: ['liman'] }),
+  K('simyahane', 'simyaci', ['Fokurdayan Şişe', 'Kaşsız Usta', 'Sarı Duman'], [['Duman küresi', 'diger', 15], ['Parlayan sıvı', 'alet', 12], ['Yapışkan zift', 'alet', 8], ['Güç iksiri', 'ilac', 55], ['Ses değiştiren pastil', 'ilac', 20], ['Ateş tozu', 'silah', 34], ['Pas sökücü', 'alet', 6]], { yer: ['kasaba', 'sehir', 'kule'] }),
+  K('yazici', 'katip', ['Kurumuş Hokka', 'Mühürlü Kalem', 'Doğru Nüsha'], [['Parşömen tomarı', 'diger', 4], ['Mürekkep', 'diger', 3], ['Mektup yazımı', 'diger', 2], ['Bölge haritası', 'diger', 14], ['Mühür mumu', 'diger', 2], ['Eski seyahatname', 'diger', 22], ['Boş defter', 'diger', 6]], { yer: ['kasaba', 'sehir', 'kale', 'tapinak'] }),
+  K('mumcu', 'mumcu', ['Titrek Fitil', 'Balmumu Evi', 'Gece Payı'], [['Balmumu mum', 'alet', 2], ['Fener', 'alet', 13], ['Adak mumu', 'diger', 1], ['Tütsü demeti', 'diger', 3], ['Saat mumu', 'alet', 5], ['Meşale', 'alet', 1], ['Petek balı', 'yiyecek', 4]], { yer: ['kasaba', 'sehir', 'tapinak'] }),
+  K('kasap', 'kasap', ['Asılı Kanca', 'Keskin Satır', 'Kara Kütük'], [['Pastırma', 'yiyecek', 9], ['Sucuk', 'yiyecek', 6], ['İç yağı', 'diger', 2], ['Kemik suyu testisi', 'yiyecek', 3], ['Satır', 'silah', 11], ['Tulum peyniri', 'yiyecek', 7], ['Tütsülenmiş but', 'yiyecek', 15]], { yer: ['koy', 'kasaba', 'sehir', 'kale', 'maden'] }),
+];
+
+// katalogda olmayan dükkâncıların bedende göründüğü rol
+export const ROL_GORUNUS = { terzi: 'tuccar', sarac: 'demirci', marangoz: 'oduncu', nalbant: 'demirci', kuyumcu: 'tuccar', mumcu: 'tuccar', kasap: 'asci' };
+
+// ---------------------------------------------------------------- yer türüne göre nüfus, roller, dükkân ve dert sayısı
+// n: nüfus, sart: hep bulunan rol, rol: havuz, dukkan: [az, çok] ve aday türler (oran), dert: [az, çok]
+export const YERLER = {
+  koy: { n: [6, 9], sart: ['nine', 'cocuk'], rol: ['koylu', 'koylu', 'ciftci', 'ciftci', 'coban', 'dede', 'cocuk', 'avci', 'oduncu', 'rahip', 'nine'], dukkan: [1, 3], aday: { demirci: 3, firin: 2, attar: 2, meyhane: 2, bakkal: 2, nalbant: 1, kasap: 1, marangoz: 1, balikhane: 2 }, dert: [1, 2] },
+  kasaba: { n: [10, 14], sart: ['muhafiz', 'cocuk'], rol: ['koylu', 'ciftci', 'muhafiz', 'ozan', 'katip', 'hirsiz', 'rahip', 'cocuk', 'nine', 'dede', 'dilenci', 'seyyar', 'tahsildar', 'sakaci'], dukkan: [3, 5], aday: { demirci: 3, firin: 3, meyhane: 4, attar: 2, bakkal: 3, terzi: 1, sarac: 1, marangoz: 1, yayci: 1, nalbant: 1, kuyumcu: 1, rehinci: 1, simyahane: 1, mumcu: 1, kasap: 1, yazici: 1, balikhane: 2 }, dert: [2, 3] },
+  sehir: { n: [16, 22], sart: ['muhafiz', 'soylu', 'cocuk', 'dilenci'], rol: ['soylu', 'muhafiz', 'muhafiz', 'kadi', 'tahsildar', 'elci', 'dansci', 'casus', 'komutan', 'dilenci', 'buyucu', 'sakaci', 'ozan', 'hirsiz', 'cocuk', 'katip', 'rahip', 'parali', 'koylu', 'nine', 'dede'], dukkan: [6, 8], aday: { demirci: 3, firin: 3, meyhane: 4, attar: 2, bakkal: 3, terzi: 2, sarac: 2, marangoz: 2, yayci: 1, nalbant: 1, kuyumcu: 2, rehinci: 2, simyahane: 2, mumcu: 1, kasap: 2, yazici: 2 }, dert: [3, 4] },
+  han: { n: [4, 8], sart: ['hanci'], rol: ['ozan', 'parali', 'seyyar', 'casus', 'asci', 'haritaci', 'muhafiz', 'cocuk', 'dilenci'], dukkan: [1, 2], aday: { meyhane: 20, nalbant: 2 }, dert: [1, 2] },
+  kale: { n: [6, 10], sart: ['komutan', 'muhafiz'], rol: ['muhafiz', 'muhafiz', 'sovalye', 'asci', 'kole', 'katip', 'rahip', 'parali'], dukkan: [1, 2], aday: { demirci: 5, nalbant: 2, yayci: 1, kasap: 1 }, dert: [1, 2] },
+  liman: { n: [6, 10], sart: ['kaptan', 'balikci'], rol: ['denizci', 'denizci', 'balikci', 'tuccar', 'hirsiz', 'muhafiz', 'cocuk', 'dilenci', 'ozan'], dukkan: [1, 3], aday: { balikhane: 3, yelkenci: 3, meyhane: 3, bakkal: 1, rehinci: 1 }, dert: [1, 2] },
+  tapinak: { n: [4, 7], sart: ['rahip'], rol: ['rahip', 'kesis', 'kesis', 'kahin', 'cocuk', 'dilenci', 'nine'], dukkan: [0, 2], aday: { attar: 3, mumcu: 3, yazici: 1 }, dert: [1, 1] },
+  kamp: { n: [4, 8], sart: ['gocebe'], rol: ['gocebe', 'avci', 'iz', 'seyyar', 'parali', 'cocuk', 'nine', 'coban'], dukkan: [0, 2], aday: { bakkal: 3, yayci: 2, meyhane: 1 }, dert: [1, 1] },
+  maden: { n: [5, 9], sart: ['madenci', 'tahsildar'], rol: ['madenci', 'madenci', 'muhafiz', 'kole', 'asci', 'cocuk', 'seyyar'], dukkan: [0, 2], aday: { bakkal: 3, demirci: 3, kasap: 1, rehinci: 1 }, dert: [1, 1] },
+  kule: { n: [1, 2], sart: ['buyucu'], rol: ['cadi', 'simyaci', 'kahin'], dukkan: [0, 1], aday: { simyahane: 1 }, dert: [0, 0] },
+  mezarlik: { n: [0, 1], sart: [], rol: ['mezarci'] },
+  harabe: { n: [0, 1], sart: [], rol: ['kahin', 'hirsiz', 'haritaci'] },
+  magara: { n: [0, 1], sart: [], rol: ['kesis'] },
+  taslar: { n: [0, 2], sart: [], rol: ['cadi', 'tarikat', 'kahin'] },
+  yaban: { n: [0, 1], sart: [], rol: ['avci', 'iz', 'gocebe', 'seyyar', 'dilenci', 'oduncu'] },
+};
+
+// ---------------------------------------------------------------- günlük düzen: [başlangıç saati, nerede, iş]; son dilim ertesi sabaha sarar
+export const RUTINLER = {
+  tarla: [[5, 'ev', 'kahvaltı ediyor'], [7, 'tarla', 'tarlada çalışıyor'], [12, 'meydan', 'çeşme başında azığını yiyor'], [14, 'tarla', 'işine dönmüş'], [18, 'meydan', 'laflıyor'], [20, 'ev', 'sofrada'], [22, 'ev', 'uyuyor']],
+  otlak: [[4, 'ahir', 'sürüyü sayıyor'], [6, 'otlak', 'hayvan otlatıyor'], [17, 'meydan', 'hayvanları sulayıp oyalanıyor'], [19, 'ahir', 'ağılı kapatıyor'], [21, 'ev', 'uyuyor']],
+  esnaf: [[6, 'dukkan', 'dükkânı açıyor'], [9, 'meydan', 'tezgâh başında müşteri bekliyor'], [13, 'dukkan', 'içeride iş görüyor'], [17, 'meydan', 'komşularla pazarlık ve dedikodu'], [19, 'dukkan', 'hesap tutuyor'], [21, 'ev', 'uyuyor']],
+  hanci: [[1, 'ev', 'uyuyor'], [8, 'meydan', 'kapının önünü süpürüyor'], [10, 'dukkan', 'mutfağı ve fıçıları hazırlıyor'], [13, 'meydan', 'kapıda yolcu karşılıyor'], [15, 'dukkan', 'servis yapıyor']],
+  asker: [[6, 'kisla', 'silah kuşanıyor'], [8, 'meydan', 'devriye geziyor'], [13, 'kisla', 'yemekte'], [14, 'meydan', 'nöbette'], [20, 'meyhane', 'zar atıyor'], [23, 'kisla', 'uyuyor']],
+  gecenobeti: [[6, 'kisla', 'uyuyor'], [14, 'meydan', 'gözü yarı kapalı dolaşıyor'], [17, 'kisla', 'talimde'], [21, 'surlar', 'gece nöbetinde']],
+  din: [[5, 'tapinak', 'sabah duasında'], [9, 'meydan', 'halkla konuşuyor'], [12, 'tapinak', 'ayini yönetiyor'], [16, 'meydan', 'hasta ve yoksul dolaşıyor'], [18, 'tapinak', 'kandilleri yakıyor'], [21, 'ev', 'uyuyor']],
+  ilim: [[7, 'ev', 'notlarını karıştırıyor'], [10, 'meydan', 'çarşıdan eksik alıyor'], [12, 'oda', 'çalışıyor'], [18, 'meyhane', 'yemeğini yerken tartışıyor'], [21, 'oda', 'mum ışığında okuyor'], [1, 'ev', 'uyuyor']],
+  sokak: [[7, 'meydan', 'köşesinde oturuyor'], [13, 'sokak', 'ara sokaklarda geziniyor'], [15, 'meydan', 'gelen geçene sesleniyor'], [21, 'saklanma', 'uyuyor']],
+  gececi: [[4, 'ev', 'uyuyor'], [12, 'meydan', 'kalabalığı süzüyor'], [16, 'meyhane', 'köşede içiyor'], [22, 'sokak', 'karanlıkta dolaşıyor']],
+  sahne: [[2, 'ev', 'uyuyor'], [10, 'ev', 'prova yapıyor'], [12, 'meydan', 'meydanda hünerini gösteriyor'], [16, 'meyhane', 'akşama hazırlanıyor'], [19, 'meyhane', 'sahnede']],
+  soylu: [[8, 'konak', 'kahvaltıda'], [11, 'meydan', 'gösteriş yürüyüşünde'], [13, 'konak', 'misafir kabul ediyor'], [17, 'meydan', 'akşam gezintisinde'], [19, 'konak', 'ziyafette'], [23, 'konak', 'uyuyor']],
+  memur: [[7, 'ev', 'hazırlanıyor'], [8, 'daire', 'defter başında'], [11, 'meydan', 'iş takibinde'], [14, 'daire', 'dilekçe dinliyor'], [18, 'meyhane', 'yorgunluk atıyor'], [21, 'ev', 'uyuyor']],
+  cocuk: [[7, 'ev', 'zorla kahvaltı ediyor'], [9, 'meydan', 'oyun oynuyor'], [13, 'ev', 'ayak işlerine koşuluyor'], [15, 'meydan', 'olmaması gereken yerlere tırmanıyor'], [19, 'ev', 'yemekte'], [21, 'ev', 'uyuyor']],
+  yasli: [[5, 'ev', 'ocağı yakıyor'], [8, 'meydan', 'taş sekide oturuyor'], [12, 'ev', 'öğle uykusunda'], [15, 'meydan', 'gelip geçeni çekiştiriyor'], [18, 'ev', 'mırıldanarak örgü ya da yontu işliyor'], [20, 'ev', 'uyuyor']],
+  deniz: [[3, 'iskele', 'ağ ve halat hazırlıyor'], [5, 'deniz', 'açıkta'], [13, 'meydan', 'iskele meydanında yükünü boşaltıyor'], [16, 'iskele', 'ağ onarıyor'], [18, 'meyhane', 'içiyor'], [22, 'ev', 'uyuyor']],
+  maden: [[5, 'ev', 'azık hazırlıyor'], [6, 'maden', 'galeride'], [17, 'meydan', 'tozunu silkeleyip oturuyor'], [19, 'meyhane', 'içiyor'], [22, 'ev', 'uyuyor']],
+  orman: [[5, 'orman', 'iz sürüyor ya da odun kesiyor'], [13, 'meydan', 'getirdiğini satıyor'], [16, 'ev', 'aletlerini biliyor'], [19, 'meyhane', 'ağzını bıçak açmadan yemek yiyor'], [21, 'ev', 'uyuyor']],
+  gezgin: [[7, 'ev', 'denklerini düzeltiyor'], [9, 'meydan', 'yaygısını açmış'], [15, 'sokak', 'kapı kapı dolaşıyor'], [18, 'meydan', 'son satışını kovalıyor'], [20, 'meyhane', 'haber alıp haber satıyor'], [23, 'ev', 'uyuyor']],
+  mezar: [[6, 'mezarlik', 'çukur kazıyor'], [12, 'meydan', 'ekmek alıp dönüyor'], [14, 'mezarlik', 'taşları siliyor'], [22, 'ev', 'uyuyor']],
+  kole: [[5, 'kisla', 'zinciri sayılıyor'], [6, 'isyeri', 'taş ve su taşıyor'], [12, 'meydan', 'kuyu başında soluklanıyor'], [13, 'isyeri', 'çalışıyor'], [20, 'kisla', 'uyuyor']],
+};
+export const ROL_RUTIN = {
+  ciftci: 'tarla', koylu: 'tarla', coban: 'otlak', gocebe: 'otlak', hanci: 'hanci', asci: 'esnaf', demirci: 'esnaf', tuccar: 'esnaf', sifaci: 'esnaf', simyaci: 'ilim', terzi: 'esnaf', sarac: 'esnaf', marangoz: 'esnaf', nalbant: 'esnaf', kuyumcu: 'esnaf', mumcu: 'esnaf', kasap: 'esnaf',
+  muhafiz: 'asker', komutan: 'asker', sovalye: 'asker', parali: 'asker', rahip: 'din', kesis: 'din', kahin: 'ilim', buyucu: 'ilim', cadi: 'ilim', haritaci: 'ilim', tarikat: 'gececi',
+  dilenci: 'sokak', hirsiz: 'gececi', casus: 'gececi', ozan: 'sahne', dansci: 'sahne', sakaci: 'sahne', soylu: 'soylu', kral: 'soylu', elci: 'soylu', kadi: 'memur', katip: 'memur', tahsildar: 'memur',
+  cocuk: 'cocuk', nine: 'yasli', dede: 'yasli', denizci: 'deniz', kaptan: 'deniz', balikci: 'deniz', madenci: 'maden', avci: 'orman', iz: 'orman', oduncu: 'orman', seyyar: 'gezgin', mezarci: 'mezar', kole: 'kole',
+};
+
+// söylentinin sözlerinden kimin işin içinde olacağı
+export const KONU_ROLLERI = [
+  [/maden|galeri|damar/i, 'madenci'], [/gemi|tekne|deniz|liman/i, 'denizci'], [/balık|ağ /i, 'balikci'], [/mezar|ölü|tabut/i, 'mezarci'], [/büyü|lanet/i, 'buyucu'],
+  [/tapınak|adak|ayin/i, 'rahip'], [/vergi|haciz/i, 'tahsildar'], [/koyun|sürü/i, 'coban'], [/hırsız|çalın|soygun/i, 'hirsiz'], [/asker|nöbet|sur/i, 'muhafiz'], [/kılıç|demir|örs/i, 'demirci'], [/ilaç|hasta|şifa/i, 'sifaci'], [/tarla|hasat/i, 'ciftci'], [/orman|ağaç|av /i, 'avci'],
+];
