@@ -51,3 +51,6 @@ Eklenebilir: oyuncunun haritaya not ve işaret koyması.
 - Ses: https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Advanced_techniques · https://readium.org/speech/docs/WebSpeech.html
 - Davet: https://tailscale.com/docs/features/tailscale-funnel · https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/
 - Akıcılık: https://discourse.threejs.org/t/when-three-js-version-bigger-than-164-the-shadowmap-cant-be-cache-this-leads-to-a-decrease-in-rendering-performance/67687
+
+## Referans raporu (28 Aralık 2026)
+`rapor/referanslar.html`: 14 konu, 527 bağlantı, öne çıkanlar, bulunamayanlar. Veri `rapor/kaynaklar.json`. Yeniden üret: `node arac/raporyap.mjs rapor/harita.jpg rapor/secenekler.jpg`, denetle: `node arac/raporkare.mjs <klasör>`. Açıklamalar arama özetlerinden, sayfaların tamamı okunmadı.
